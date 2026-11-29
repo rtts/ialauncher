@@ -4,12 +4,18 @@ from time import monotonic
 from typing import override
 
 from ialauncher.engine import NextScene
+from ialauncher.game import Game
 
+from . import Scene
 from .play import Play
 
 
 class Record(Play):
     """Play the game, and when it exits, save autoplay = n to metadata.ini."""
+
+    def __init__(self, game: Game, then: Scene) -> None:
+        """Prepare to play the game as if autoplaying it."""
+        super().__init__(game, then, autoplay=True)
 
     @override
     def update(self) -> NextScene:

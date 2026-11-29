@@ -20,6 +20,7 @@ class TestPlay(HeadlessTestCase):
         self.assertIsInstance((yield key(pg.K_RETURN)), Play)
         self.assertEqual(screen().get_at((0, 0)), BLACK)
         self.assertEqual(len(self.emulators), 1)
+        self.assertFalse(self.emulators[0].autoplay)
         self.emulators[0].exit()
         yield from self.wait_until_quit()
         self.assertEqual(self.trace, ["Play", "End"])
@@ -82,6 +83,7 @@ class TestAutoplay(HeadlessTestCase):
         yield autoplay
         remaining = autoplay.deadline - pg.time.get_ticks()
         self.assertGreater(remaining, 299_000)
+        self.assertTrue(self.emulators[0].autoplay)
         self.assertIsInstance((yield key(pg.K_ESCAPE)), Autoplay)
         autoplay.deadline = 0
         yield from self.wait_until_quit()
@@ -123,6 +125,7 @@ class TestRecord(HeadlessTestCase):
         record = Record(game, End())
         yield record
         self.assertEqual(self.saved, [])
+        self.assertTrue(self.emulators[0].autoplay)
         record.started -= 41.6
         self.emulators[0].exit()
         yield from self.wait_until_quit()

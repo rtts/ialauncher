@@ -160,10 +160,11 @@ class FakeUnzip(Faked, Unzip):
 class FakeEmulator(Emulator):
     """An emulator that runs until the test makes it exit."""
 
-    def __init__(self, game: Game, *, running: bool) -> None:
+    def __init__(self, game: Game, *, running: bool, autoplay: bool = False) -> None:
         """Start running, or not."""
         super().__init__(game, [])
         self.running = running
+        self.autoplay = autoplay
 
     @override
     def is_alive(self) -> bool:
@@ -382,8 +383,8 @@ class HeadlessTestCase(unittest.TestCase):
     def fake_emulators(self) -> None:
         """Fake the emulators, and the metadata.ini files that change."""
 
-        def start(game: Game, **_: object) -> Emulator:
-            emulator = FakeEmulator(game, running=self.keep_running)
+        def start(game: Game, *, autoplay: bool = False, **_: object) -> Emulator:
+            emulator = FakeEmulator(game, running=self.keep_running, autoplay=autoplay)
             self.emulators.append(emulator)
             return emulator
 
