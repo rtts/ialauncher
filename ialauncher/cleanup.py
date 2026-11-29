@@ -72,12 +72,21 @@ def make_plan(games_dir: Path) -> Plan:
         for path in games_dir.iterdir()
         if path.is_dir() and path.name not in metadata
     )
+    sources: dict[tuple[str, int], Path] = {}
+    for path in sorted(games_dir.iterdir()):
+        for file in sorted(path.iterdir()) if path.is_dir() else []:
+            if file.is_file() and not file.is_symlink():
+                sources.setdefault((file.name, file.stat().st_size), file)
     candidates: list[Path] = []
     for name, meta in sorted(metadata.items()):
         gamedir = games_dir / name
+        files = downloaded_filenames(meta.get("url", "").split(), gamedir)
+        size = int(meta.get("size", "0")) if len(files) == 1 else 0
+        source = sources.get((files[0].name, size)) if size else None
+        if source and not files[0].exists():
+            plan.links.append((source, files[0], 0))
         if not gamedir.is_dir():
             continue
-        files = downloaded_filenames(meta.get("url", "").split(), gamedir)
         names = {file.name for file in files}
         plan.stale_entries += sorted(
             entry
@@ -97,7 +106,7 @@ def make_plan(games_dir: Path) -> Plan:
             actual = sum(file.stat().st_size for file in files)
             if meta["size"] != str(actual):
                 plan.sizes.append((name, meta["size"], actual))
-    plan.links = find_links(list(dict.fromkeys(candidates)))
+    plan.links += find_links(list(dict.fromkeys(candidates)))
     return plan
 
 
@@ -159,8 +168,13 @@ def print_plan(plan: Plan) -> None:
     """Print what cleaning up would do."""
     games_dir = plan.games_dir
     stale_dirs_size = stale_entries_size = 0
+    targets = {target for target, _, _ in plan.links}
     for path in plan.stale_dirs:
-        size = unique_size(path)
+        size = unique_size(path) - sum(
+            file.stat().st_size
+            for file in targets
+            if file.parent == path and file.stat().st_nlink == 1
+        )
         stale_dirs_size += size
         print(f"Remove stale directory {path.relative_to(games_dir)} ({human(size)})")
     for path in plan.stale_entries:
@@ -176,7 +190,7 @@ def print_plan(plan: Plan) -> None:
     print(f"{len(plan.stale_dirs)} stale directories ({human(stale_dirs_size)})")
     print(f"{len(plan.stale_entries)} stale downloads ({human(stale_entries_size)})")
     print(f"{len(plan.sizes)} incorrect sizes")
-    print(f"{len(plan.links)} duplicate files to link ({human(links_size)})")
+    print(f"{len(plan.links)} files to link ({human(links_size)})")
     total = stale_dirs_size + stale_entries_size + links_size
     print(f"Total space to free: {human(total)}")
     print()
@@ -184,6 +198,12 @@ def print_plan(plan: Plan) -> None:
 
 def execute(plan: Plan) -> None:
     """Clean up the games directory according to the plan."""
+    for target, path, _ in plan.links:
+        path.parent.mkdir(exist_ok=True)
+        temp = path.with_name(path.name + ".cleanup")
+        temp.unlink(missing_ok=True)
+        temp.hardlink_to(target)
+        temp.replace(path)
     for path in [*plan.stale_dirs, *plan.stale_entries]:
         if path.is_dir() and not path.is_symlink():
             shutil.rmtree(path)
@@ -191,11 +211,6 @@ def execute(plan: Plan) -> None:
             path.unlink()
     if plan.sizes:
         update_sizes(plan.sizes)
-    for target, path, _ in plan.links:
-        temp = path.with_name(path.name + ".cleanup")
-        temp.unlink(missing_ok=True)
-        temp.hardlink_to(target)
-        temp.replace(path)
 
 
 def update_sizes(sizes: list[tuple[str, str, int]]) -> None:
