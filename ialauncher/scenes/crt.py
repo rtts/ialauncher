@@ -50,7 +50,8 @@ class CRT(Scene):
         else:
             size = box.width * (STEPS + step) // STEPS, line
         if size[0] > 0:
-            squeezed = pg.transform.scale(self.picture.subsurface(box), size)
+            source = self.picture.subsurface(letterbox(self.picture.get_rect()))
+            squeezed = pg.transform.scale(source, size)
             self.screen.blit(squeezed, squeezed.get_rect(center=rect.center))
         return self.then if self.frame >= FRAMES else None
 

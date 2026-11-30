@@ -48,3 +48,13 @@ class TestCRT(HeadlessTestCase):
         self.assertEqual(self.pixels[0], (MAGENTA, BLACK))
         self.assertEqual(self.pixels[-1], (MAGENTA, MAGENTA))
         self.assertEqual(self.trace, ["CRTon", "Paint", "End"])
+
+    def test_resize(self) -> Script:
+        """Growing the window while the CRT switches off keeps squeezing the picture."""
+        yield Paint(MAGENTA, CRToff(End()))
+        scene: Scene | None = yield from self.wait_for(CRToff)
+        width, height = pg.display.get_window_size()
+        pg.display.set_mode((2 * width, 2 * height), flags=pg.RESIZABLE)
+        while scene is not None:
+            scene = yield None
+        self.assertEqual(pixels(), (BLACK, BLACK))
