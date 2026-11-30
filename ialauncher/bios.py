@@ -4,6 +4,8 @@ from array import array
 
 import pygame as pg
 
+from ialauncher import audio
+
 # A few interesting facts about 882 Hz:
 # - It produces exactly 50 samples per wave at 44.1 kHz
 # - It was chosen to prevent undertones due to aliasing
@@ -51,8 +53,8 @@ class Speaker:
 
     def start(self) -> None:
         """Start beeping."""
-        if self.channel is None and (sound := square_wave()):
-            self.channel = sound.play(loops=-1)
+        if self.channel is None:
+            self.channel = play(((BEEP_FREQUENCY, 0),), loops=-1)
 
     def bleep(self) -> None:
         """Play the bleep of the DOOM installer."""
@@ -65,8 +67,7 @@ class Speaker:
     @staticmethod
     def play(notes: tuple[tuple[int, int], ...]) -> None:
         """Play (frequency, milliseconds) notes, where frequency 0 is a rest."""
-        if sound := tune(notes):
-            sound.play()
+        play(notes)
 
     def stop(self) -> None:
         """Stop beeping."""
@@ -75,24 +76,26 @@ class Speaker:
         self.channel = None
 
 
-def square_wave() -> pg.mixer.Sound | None:
-    """Return a square wave that loops seamlessly.
+def play(notes: tuple[tuple[int, int], ...], loops: int = 0) -> pg.mixer.Channel | None:
+    """Play the notes, opening the audio device if needed, and return the channel.
 
+    A note of 0 milliseconds is a square wave that loops seamlessly.
     Each half wave is a whole number of samples, so the overtones that
     are too high for the sample rate fold back onto the beep's own
     overtones, instead of sounding like undertones. So, like the PC's
     timer chip, round the frequency to one that divides evenly into
     half the sample rate (the Nyquist frequency).
     """
-    return tune(((BEEP_FREQUENCY, 0),))
+    with audio.opened() as mixer:
+        sound = tune(notes, mixer)
+        return sound.play(loops=loops) if sound else None
 
 
-def tune(notes: tuple[tuple[int, int], ...]) -> pg.mixer.Sound | None:
-    """Return square wave (frequency, milliseconds) notes, where frequency 0 is a rest.
-
-    A note of 0 milliseconds is one whole wave, which loops seamlessly.
-    """
-    if (mixer := pg.mixer.get_init()) is None:
+def tune(
+    notes: tuple[tuple[int, int], ...], mixer: tuple[int, int, int] | None
+) -> pg.mixer.Sound | None:
+    """Return the notes as square waves in the format of the mixer, if any."""
+    if mixer is None:
         return None
     rate, size, channels = mixer
     if size != -16:  # noqa: PLR2004

@@ -27,6 +27,7 @@ from typing import Literal, final
 
 import pygame as pg
 
+from ialauncher import audio
 from ialauncher.bios import held_keys, kb_int
 
 type NextScene = Scene | Literal[False] | None
@@ -37,9 +38,10 @@ window_size = [640, 480]
 
 
 def run(scene: NextScene, title: str = "Game", *, fullscreen: bool = True) -> None:
-    """Initialize pygame and run scene loop starting with scene."""
+    """Initialize pygame, except audio until needed, and run the scenes."""
     pg.mixer.pre_init(44100, -16, 2, allowedchanges=0)
-    pg.init()
+    pg.display.init()
+    pg.font.init()
     pg.key.set_repeat(250, 50)
     pg.event.set_blocked(pg.TEXTINPUT)
     pg.display.set_caption(title)
@@ -113,11 +115,13 @@ class Scene(ABC):
 
     @final
     def _events(self) -> list[pg.event.Event]:
-        """Get the events, and flip again on exposure."""
+        """Get the events, flip again on exposure, and close idle audio."""
         events = self.get_events()
         if any(event.type in EXPOSE_EVENTS for event in events):
             pg.display.flip()
-        return events
+        if any(event.type == audio.IDLE_CHECK for event in events):
+            audio.close_if_idle()
+        return [event for event in events if event.type != audio.IDLE_CHECK]
 
     @final
     def _run(self, screen: pg.Surface) -> NextScene:

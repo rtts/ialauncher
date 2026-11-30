@@ -186,7 +186,7 @@ class FakeEmulator(Emulator):
 
 def stop_timers() -> None:
     """Stop the timers of all custom events, which pg.quit() would do too."""
-    if not pg.get_init():
+    if not pg.display.get_init():
         return
     for event_type in range(pg.USEREVENT, pg.event.custom_type()):
         pg.time.set_timer(event_type, 0)

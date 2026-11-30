@@ -10,7 +10,7 @@ from threading import Event, Lock, Thread
 
 import pygame as pg
 
-from ialauncher import options
+from ialauncher import audio, options
 
 SECTOR = 2352
 FRAMES_PER_SECOND = 75
@@ -53,8 +53,8 @@ class Track:
             and self.file.is_file()
         )
 
-    def sound(self) -> pg.mixer.Sound:
-        """Return the track as sound."""
+    def samples(self) -> array[int]:
+        """Return the track's samples, in native byte order."""
         with self.file.open("rb") as f:
             f.seek(self.start * SECTOR)
             samples = array("h", f.read((self.end - self.start) * SECTOR))
@@ -71,7 +71,7 @@ class Track:
         if jumps[1] < jumps[0]:
             samples.byteswap()
 
-        return pg.mixer.Sound(buffer=samples)
+        return samples
 
 
 class CD:
@@ -151,8 +151,6 @@ class Jukebox(Thread):
 
     def run(self) -> None:
         """Keep playing the cued track, or else a random track from a random CD."""
-        if pg.mixer.get_init() is None:
-            return
         cds = self.cds()
         while cds:
             with self.lock:
@@ -162,17 +160,20 @@ class Jukebox(Thread):
                     self.cued = random.choice(cd.playlist)  # noqa: S311
                 track = self.cued
             try:
-                sound = track.sound()
-            except (OSError, pg.error):
+                samples = track.samples()
+            except OSError:
                 return
-            with self.lock:
-                if self.stopped.is_set():
+            with self.lock, audio.opened() as mixer:
+                if self.stopped.is_set() or mixer is None:
                     return
                 if self.cued is not track:
                     continue
                 self.cued = None
                 self.current = track
-                channel = self.channel = sound.play()
+                try:
+                    channel = self.channel = pg.mixer.Sound(buffer=samples).play()
+                except pg.error:
+                    return
                 channel.set_volume(self.volume)
                 if self.paused:
                     channel.pause()
