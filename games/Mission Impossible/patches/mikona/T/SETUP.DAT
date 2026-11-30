@@ -1,0 +1,6 @@
+rem 4 4 -1 -1 -1 -1
+load.exe /u MCGA mt15.drv 
+Mission Impossible
+disk #1
+disk #1
+ega.cmn
