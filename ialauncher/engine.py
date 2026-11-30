@@ -32,6 +32,7 @@ from ialauncher.bios import held_keys, kb_int
 type NextScene = Scene | Literal[False] | None
 
 QUIT_KEYS = {(pg.K_q, pg.KMOD_CTRL), (pg.K_w, pg.KMOD_CTRL), (pg.K_x, pg.KMOD_ALT)}
+EXPOSE_EVENTS = {pg.WINDOWEXPOSED, pg.VIDEOEXPOSE}
 window_size = [640, 480]
 
 
@@ -67,6 +68,7 @@ class Scene(ABC):
     """
 
     screen: pg.Surface
+    unchanged = False
 
     def __init__(self) -> None:
         """Create the clock that caps the frame rate."""
@@ -74,7 +76,7 @@ class Scene(ABC):
 
     @abstractmethod
     def update(self) -> NextScene:
-        """Draw a frame and return the next scene, False to quit, or None."""
+        """Draw a frame, or set unchanged to skip it, and return the next scene."""
 
     @abstractmethod
     def handle(self, event: pg.event.Event) -> NextScene:
@@ -103,6 +105,21 @@ class Scene(ABC):
         return pg.event.get()
 
     @final
+    def _present(self) -> None:
+        """Flip the display, unless the scene left it unchanged."""
+        if not self.unchanged:
+            pg.display.flip()
+        self.unchanged = False
+
+    @final
+    def _events(self) -> list[pg.event.Event]:
+        """Get the events, and flip again on exposure."""
+        events = self.get_events()
+        if any(event.type in EXPOSE_EVENTS for event in events):
+            pg.display.flip()
+        return events
+
+    @final
     def _run(self, screen: pg.Surface) -> NextScene:
         """Run this scene's game loop.
 
@@ -115,10 +132,10 @@ class Scene(ABC):
             while True:
                 pg.mouse.set_visible(self.show_mouse)
                 next_scene = self.update()
-                pg.display.flip()
+                self._present()
                 if next_scene is not None:
                     return next_scene
-                for event in self.get_events():
+                for event in self._events():
                     if not kb_int(event):
                         continue
                     if event.type == pg.QUIT or (

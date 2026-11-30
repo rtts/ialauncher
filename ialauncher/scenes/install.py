@@ -66,6 +66,12 @@ class Install(TitleScreen):
         return None
 
     @override
+    def overlay_state(self) -> object:
+        """Return the text, cursor, mode, and whether the cursor blinks on."""
+        blink = (pg.time.get_ticks() - self.blink_start) // BLINK_INTERVAL % 2
+        return self.text, self.cursor, self.confirming, blink
+
+    @override
     def draw_overlay(self, canvas: pg.Surface) -> None:
         """Draw the confirmation, or else the dialog."""
         if self.confirming:

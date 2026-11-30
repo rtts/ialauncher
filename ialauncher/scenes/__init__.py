@@ -145,14 +145,20 @@ class TitleScreen(Scene):
         self.canvas = pg.Surface(self.RESOLUTION)
         self.title = pg.image.load(Path(__file__).parent.parent / "title.png")
         self.gradient = gradient(self.BAR.size, MAGENTA, CYAN)
+        self.drawn: tuple[object, ...] | None = None
         super().__init__()
 
     def draw_progress(self, fraction: float) -> None:
-        """Draw the title screen with the progress bar filled up to fraction."""
-        canvas = self.canvas
-        canvas.blit(self.title, (0, 0))
+        """Draw the title screen with the progress bar up to fraction, if changed."""
         progress = self.gradient.get_rect()
         progress.width = int(progress.width * fraction)
+        state = (progress.width, self.screen.get_size(), self.overlay_state())
+        if state == self.drawn:
+            self.unchanged = True
+            return
+        self.drawn = state
+        canvas = self.canvas
+        canvas.blit(self.title, (0, 0))
         canvas.blit(self.gradient, self.BAR, progress)
         canvas = pg.transform.scale_by(canvas, 2)
         self.draw_overlay(canvas)
@@ -163,14 +169,25 @@ class TitleScreen(Scene):
     def draw_overlay(self, canvas: pg.Surface) -> None:
         """Draw on top of the title screen, at twice its resolution."""
 
+    def overlay_state(self) -> object:
+        """Return what draw_overlay() depends on, to redraw only when it changes."""
+        return None
+
 
 class Blackout(Scene):
     """A black screen behind DOSBox."""
 
+    blacked_out: tuple[int, int] | None = None
+
     @override
     def update(self) -> NextScene:
-        """Stay black."""
-        self.screen.fill(BLACK)
+        """Stay black, filling the screen only when its size changes."""
+        size = self.screen.get_size()
+        if size == self.blacked_out:
+            self.unchanged = True
+        else:
+            self.screen.fill(BLACK)
+            self.blacked_out = size
         return None
 
     @override

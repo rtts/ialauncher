@@ -539,7 +539,7 @@ class HeadlessTestCase(unittest.TestCase):
         self.pressed: set[int] = set()
         self.typing: list[pg.event.Event] = []
         frames = 0
-        run, flip = engine.Scene._run, pg.display.flip  # noqa: SLF001
+        run, present = engine.Scene._run, engine.Scene._present  # noqa: SLF001
 
         def run_scene(scene: engine.Scene, screen: pg.Surface) -> engine.NextScene:
             self.trace.append(type(scene).__name__)
@@ -549,9 +549,9 @@ class HeadlessTestCase(unittest.TestCase):
             finally:
                 scenes.pop()
 
-        def flip_display() -> None:
+        def present_frame(scene: engine.Scene) -> None:
             nonlocal frames
-            flip()
+            present(scene)
             frames += 1
             if frames > MAX_FRAMES:
                 self.fail(f"The app is still running after {MAX_FRAMES} frames")
@@ -560,7 +560,7 @@ class HeadlessTestCase(unittest.TestCase):
 
         with (
             mock.patch.object(engine.Scene, "_run", run_scene),
-            mock.patch.object(pg.display, "flip", flip_display),
+            mock.patch.object(engine.Scene, "_present", present_frame),
             mock.patch.object(pg.key, "get_pressed", self.get_pressed),
         ):
             try:

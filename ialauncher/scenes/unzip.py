@@ -30,6 +30,7 @@ class Unzip(Scene):
     @override
     def update(self) -> NextScene:
         """Start unzipping, and continue when it's done or not needed."""
+        self.unchanged = True
         if self.thread is None:
             if self.game.is_ready() or not self.game.is_downloaded():
                 return self.then
