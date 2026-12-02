@@ -184,7 +184,11 @@ class Hero(Browse):
         key = game, rect.size, cga.palette
         image = self.cache.get(key)
         if image is None:
-            title = pg.image.load(game.titlescreen)
+            if not game.thumbnails:
+                game.load_titlescreen()
+            title = game.get_titlescreen(rect.size)
+            if title is None:
+                return
             image = sharp_scale(cga.apply(title), rect.size)
         self.cache = {key: image}
         self.screen.blit(image, rect)

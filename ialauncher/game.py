@@ -43,7 +43,6 @@ type Engine = Literal["dosbox", "scummvm", "qemu"]
 QUICK_EXIT = 3  # seconds
 OUTPUT_LINES = 5
 EMULATOR_FAILED = pg.event.custom_type()
-TITLESCREEN_SIZE = 320, 200
 METADATA_CACHE = "metadata.json"
 METADATA_DIR = Path(games.__file__).parent
 
@@ -281,21 +280,18 @@ class Game:
     def load_titlescreen(self) -> None:
         """Create thumbnails.
 
-        Title screens wider than TITLESCREEN_SIZE keep their original
-        size, and the next thumbnail is scaled down from that directly.
+        Title screens keep their original size, so that they scale up
+        sharply, and each next thumbnail is half the size of the last.
         The thumbnails appear all at once, so that another thread can
         load them while this one draws them.
         """
         image = pg.image.load(self.titlescreen)
         width, height = image.get_size()
-        if width <= TITLESCREEN_SIZE[0] and (width, height) != TITLESCREEN_SIZE:
-            image = pg.transform.smoothscale(image.convert(24), TITLESCREEN_SIZE)
-        thumbnails = {TITLESCREEN_SIZE: image}
+        thumbnails = {(width, height): image}
         image = image.convert(24)
 
         # The thumbnails form a mipmap pyramid, after Lance Williams,
         # "Pyramidal Parametrics" (SIGGRAPH 1983).
-        width, height = TITLESCREEN_SIZE
         while (width, height) != (1, 1):
             width, height = (width + 1) // 2, (height + 1) // 2
             image = pg.transform.smoothscale(image, (width, height))
@@ -310,7 +306,7 @@ class Game:
         for (width, height), thumbnail in reversed(thumbnails.items()):
             if size[0] <= width and size[1] <= height:
                 return thumbnail
-        return thumbnails.get(TITLESCREEN_SIZE)
+        return next(iter(thumbnails.values()), None)
 
     def is_ready(self) -> bool:
         """Return whether the game has been downloaded and unzipped."""
