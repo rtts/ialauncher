@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, override
 
 import pygame as pg
 
+from ialauncher import audio
 from ialauncher.bios import speaker
 from ialauncher.cga import cga
 from ialauncher.engine import NextScene
@@ -127,6 +128,7 @@ class Snake(Field):
         """Move snake and draw food, or bloop and hold for a frame when it dies."""
         if self.game_over:
             return self.referrer
+        audio.keep_open()
         if not self.step():
             speaker.bloop()
             self.game_over = True

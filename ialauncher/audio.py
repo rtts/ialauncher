@@ -27,6 +27,12 @@ def opened() -> Generator[tuple[int, int, int] | None]:
         yield pg.mixer.get_init()
 
 
+def keep_open() -> None:
+    """Open the audio device if needed, and keep it open until two idle checks."""
+    with opened():
+        pass
+
+
 def close_if_idle() -> None:
     """Close the audio device when it was idle at two checks in a row."""
     with lock:
