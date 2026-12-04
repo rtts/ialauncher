@@ -14,7 +14,7 @@ import pygame as pg
 
 import games as gd
 from ialauncher.engine import NextScene
-from ialauncher.game import MetadataError, read_metadata_cache
+from ialauncher.game import MetadataError, downloaded_filenames, read_metadata_cache
 from ialauncher.gamelist import gamelist
 from ialauncher.utils import show_error
 
@@ -105,11 +105,7 @@ class Loading(TitleScreen):
             number_of_games -= 1
 
     def download_game(self) -> None:
-        """Download the next game that isn't unzipped yet.
-
-        An unzipped game doesn't need its downloads anymore, which may
-        even be gone, so skip it.
-        """
+        """Download the next game that is missing any of its downloads."""
         if self.downloading:
             thread = self.downloading.download_thread
             if thread is not None and thread.is_alive():
@@ -119,7 +115,8 @@ class Loading(TitleScreen):
             path, _ = self.todo.pop()
             gamelist.add(path)
             game = gamelist.games[-1]
-            if not game.is_ready():
+            files = downloaded_filenames(game.urls, game.gamedir.parent)
+            if not all(file.is_file() for file in files):
                 self.downloading = game
                 game.download()
                 return
