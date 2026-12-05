@@ -16,7 +16,7 @@ from .browse import IDLE
 from .crt import CRToff, CRTon
 from .download import Download
 from .hero import Hero
-from .play import Play
+from .play import Autoplay, Play
 from .unzip import Unzip
 
 MARGIN = 16
@@ -56,7 +56,7 @@ class Edit(Hero):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Change a setting with 0, 1, 2 or 3, or open xjed with Ctrl-E."""
+        """Change a setting with 0-3, open xjed with Ctrl-E, or reset and autoplay."""
         if event.type == IDLE or (
             event.type == pg.KEYDOWN and event.key == pg.K_DELETE
         ):
@@ -67,19 +67,18 @@ class Edit(Hero):
         if mod & pg.KMOD_CTRL and event.key == pg.K_e:
             self.edit_metadata()
             return None
-        if not mod and (event.key == pg.K_1 or event.key in SETTING_KEYS):
+        if mod & pg.KMOD_CTRL and mod & pg.KMOD_SHIFT and event.key == pg.K_a:
+            return self.play_timed(Autoplay, reset=True)
+        if not mod and (event.key in (pg.K_0, pg.K_1) or event.key in SETTING_KEYS):
             game = gamelist.get_current_game()
-            if game and game.engine == "dosbox":
+            if game and event.key == pg.K_0:
+                game.autoplay = 0
+                game.save_metadata("autoplay", "0")
+            elif game and game.engine == "dosbox":
                 if event.key == pg.K_1:
                     self.change_core(game)
                 else:
                     self.change_setting(game, SETTING_KEYS[event.key])
-            self.keystroke(event, typed=False)
-            return None
-        if not mod and event.key == pg.K_0:
-            if game := gamelist.get_current_game():
-                game.autoplay = 0
-                game.save_metadata("autoplay", "0")
             self.keystroke(event, typed=False)
             return None
         return super().handle(event)
