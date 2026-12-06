@@ -30,13 +30,16 @@ class Download(TitleScreen):
 
     @override
     def update(self) -> NextScene:
-        """Draw the progress bar, or show the error if the download failed."""
+        """Draw the progress bar once fetching, or show the error if it failed."""
         thread = self.game.download_thread
         if thread is None or not thread.is_alive():
             if thread is not None and thread.error:
                 show_error(thread.error)
             return self.then
-        self.draw_progress(thread.progress)
+        if thread.fetching:
+            self.draw_progress(thread.progress)
+        else:
+            self.unchanged = True
         return None
 
     @override

@@ -510,6 +510,7 @@ class Download(Job):
         self.step = 0
         self.steps = 1
         self.progress = 0.0
+        self.fetching = False
         self.action = "download"
         self.cancelled = Event()
 
@@ -565,6 +566,7 @@ class Download(Job):
 
     def fetch(self, url: str, dest: Path) -> None:
         """Download the URL to dest, and print and report the progress."""
+        self.fetching = True
         with (
             request.urlopen(  # noqa: S310
                 url, timeout=60, context=tls_context()

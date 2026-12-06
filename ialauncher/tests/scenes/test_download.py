@@ -2,8 +2,9 @@
 
 import pygame as pg
 
+from ialauncher.scenes import MAGENTA
 from ialauncher.scenes.download import Download
-from ialauncher.tests.support import End, HeadlessTestCase, Script, key
+from ialauncher.tests.support import End, HeadlessTestCase, Paint, Script, key, screen
 
 
 class TestDownload(HeadlessTestCase):
@@ -23,12 +24,26 @@ class TestDownload(HeadlessTestCase):
         self.finish_jobs = False
         game = self.game()
         self.assertIsInstance((yield Download(game, End())), Download)
+        self.downloads[0].fetching = True
         self.downloads[0].progress = 0.5
         self.assertIsInstance((yield None), Download)
         self.downloads[0].finish()
         yield from self.wait_until_quit()
         self.assertEqual(self.trace, ["Download", "End"])
         self.assertTrue(game.is_downloaded())
+
+    def test_linking(self) -> Script:
+        """The screen stays as it was until something is actually fetched."""
+        self.finish_jobs = False
+        yield Paint(MAGENTA, Download(self.game(), End()))
+        self.assertIsInstance((yield None), Download)
+        self.assertEqual(screen().get_at((0, 0)), MAGENTA)
+        self.downloads[0].fetching = True
+        self.assertIsInstance((yield None), Download)
+        self.assertNotEqual(screen().get_at((0, 0)), MAGENTA)
+        self.downloads[0].finish()
+        yield from self.wait_until_quit()
+        self.assertEqual(self.trace, ["Paint", "Download", "End"])
 
     def test_escape(self) -> Script:
         """Escape cancels the download, and continues."""
