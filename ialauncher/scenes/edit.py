@@ -6,12 +6,13 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import config, ega
+from ialauncher import config, vga
 from ialauncher.engine import NextScene
 from ialauncher.game import DOSBOX_DEFAULTS, NOT_APPLICABLE, Game
 from ialauncher.gamelist import gamelist
+from ialauncher.utils import TEXT_MODE, cell
 
-from . import BLACK, WHITE
+from . import BLACK, LIGHT_GRAY
 from .browse import IDLE
 from .crt import CRToff, CRTon
 from .download import Download
@@ -19,7 +20,6 @@ from .hero import Hero
 from .play import Autoplay, Play
 from .unzip import Unzip
 
-MARGIN = 16
 CORES = {
     "simple": {
         "cpu_cycles": ["300"],
@@ -135,11 +135,9 @@ class Edit(Hero):
             lines.extend(f"    {command}" for command in commands)
         lines.append(f"autoplay: {game.autoplay}")
         width = max(map(len, lines))
-        top = MARGIN
-        for line in lines:
-            image = ega.render(line.ljust(width), WHITE, BLACK, (8, 2))
-            self.screen.blit(image, (MARGIN, top))
-            top += image.get_height()
+        for row, line in enumerate(lines[: TEXT_MODE[1]]):
+            text = f" {line.ljust(width)} "
+            self.screen.blit(vga.render(text, LIGHT_GRAY, BLACK), cell(0, row))
 
     @staticmethod
     def where_was_i() -> None:

@@ -1,5 +1,6 @@
 """Helper functions."""
 
+import math
 import ssl
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
 
 GRID_MARGIN = 1 / 60
 ASPECT_RATIO = 4 / 3
+TEXT_MODE = 80, 25
 
 
 def grid_margin(cell_width: int) -> int:
@@ -26,6 +28,31 @@ def letterbox(rect: pg.Rect) -> pg.Rect:
     letterboxed = pg.Rect(0, 0, width, height)
     letterboxed.center = rect.center
     return letterboxed
+
+
+def text_area() -> pg.Rect:
+    """Return the letterboxed area of the display that holds the 80x25 text grid."""
+    return letterbox(pg.Rect((0, 0), pg.display.get_window_size()))
+
+
+def cell(column: int, row: int) -> pg.Rect:
+    """Return the cell of the 80x25 text grid on the letterboxed display."""
+    area = text_area()
+    left = area.left + round(column * area.width / TEXT_MODE[0])
+    top = area.top + round(row * area.height / TEXT_MODE[1])
+    right = area.left + round((column + 1) * area.width / TEXT_MODE[0])
+    bottom = area.top + round((row + 1) * area.height / TEXT_MODE[1])
+    return pg.Rect(left, top, right - left, bottom - top)
+
+
+def fill_cells(image: pg.Surface, columns: int) -> pg.Surface:
+    """Return the image scaled to cover a row of columns cells, without gaps."""
+    area = text_area()
+    size = (
+        math.ceil(columns * area.width / TEXT_MODE[0]),
+        math.ceil(area.height / TEXT_MODE[1]),
+    )
+    return sharp_scale(image, size)
 
 
 def sharp_scale(image: pg.Surface, size: tuple[int, int]) -> pg.Surface:

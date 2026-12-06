@@ -4,12 +4,13 @@ from typing import override
 
 import pygame as pg
 
+from ialauncher import vga
 from ialauncher.emulator import EmulatorError, get_dosbox_command
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Emulator, Game
-from ialauncher.utils import show_error
+from ialauncher.utils import TEXT_MODE, cell, show_error
 
-from . import Blackout, Scene
+from . import BLACK, LIGHT_GRAY, Blackout, Scene
 
 
 class Play(Blackout):
@@ -53,11 +54,19 @@ class Play(Blackout):
             if not self.wait:
                 return self.then
         super().update()
+        if not self.unchanged:
+            self.draw_now_playing()
         if self.emulator.is_alive():
             return None
         for event in pg.event.get(EMULATOR_FAILED):
             self.handle(event)
         return self.then
+
+    def draw_now_playing(self) -> None:
+        """Draw the title of the game in the center of the black screen."""
+        text = f"Now playing: {self.game.title}"
+        column, row = (TEXT_MODE[0] - len(text)) // 2, TEXT_MODE[1] // 2
+        self.screen.blit(vga.render(text, LIGHT_GRAY, BLACK), cell(column, row))
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:

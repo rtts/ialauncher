@@ -4,11 +4,11 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import ega, options
+from ialauncher import options, vga
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Game, MetadataError
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import find_emulator, show_error
+from ialauncher.utils import TEXT_MODE, cell, find_emulator, show_error
 
 from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, hero
 from .download import Download
@@ -313,7 +313,8 @@ class Browse(Scene):
         for x, y, width, height in DOT_PULSE[self.dot_phase]:
             self.screen.fill(color, (left + x, top + y, width, height))
 
-    def draw_message(self, padding: tuple[int, int] = (8, 4)) -> None:
+    def draw_message(self) -> None:
         """Draw the message in the middle of the screen."""
-        image = ega.render(self.message, BLACK, MAGENTA, padding)
-        self.screen.blit(image, image.get_rect(center=self.screen.get_rect().center))
+        text = f" {self.message} "
+        column, row = (TEXT_MODE[0] - len(text)) // 2, TEXT_MODE[1] // 2
+        self.screen.blit(vga.render(text, BLACK, MAGENTA), cell(column, row))

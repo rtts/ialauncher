@@ -5,11 +5,11 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import ega, options
+from ialauncher import options, vga
 from ialauncher.bios import speaker
 from ialauncher.config import default_games_dir, read_games_dir, write_games_dir
 from ialauncher.engine import NextScene
-from ialauncher.utils import show_error
+from ialauncher.utils import TEXT_MODE, cell, show_error
 
 from . import BLACK, WHITE, Scene, TitleScreen
 
@@ -28,10 +28,6 @@ CONFIRMATION = (
 )
 PROMPT = "\x10 "
 COLUMNS = 56
-CHAR_WIDTH, CHAR_HEIGHT = 8, 14
-PADDING = 16, 12
-BORDER = 4
-SHADOW = 8
 BLINK_INTERVAL = 250
 ENTER_KEYS = {pg.K_RETURN, pg.K_KP_ENTER}
 
@@ -72,12 +68,12 @@ class Install(TitleScreen):
         return self.text, self.cursor, self.confirming, blink
 
     @override
-    def draw_overlay(self, canvas: pg.Surface) -> None:
+    def draw_overlay(self) -> None:
         """Draw the confirmation, or else the dialog."""
         if self.confirming:
-            self.draw_confirmation(canvas)
+            self.draw_confirmation()
         else:
-            self.draw_dialog(canvas)
+            self.draw_dialog()
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
@@ -154,25 +150,24 @@ class Install(TitleScreen):
         options.games_dir = games_dir
         return self.then
 
-    def draw_dialog(self, canvas: pg.Surface) -> None:
+    def draw_dialog(self) -> None:
         """Draw the question and the directory, with a blinking cursor."""
         lines = [(line, WHITE) for line in QUESTION]
         lines += [("", WHITE), (PROMPT + self.visible_text(), WHITE)]
-        left, top = draw_box(canvas, lines, BLUE, COLUMNS)
+        left, top = draw_box(self.screen, lines, BLUE, COLUMNS)
         if (pg.time.get_ticks() - self.blink_start) // BLINK_INTERVAL % 2 == 0:
             column = len(PROMPT) + self.cursor - self.offset
-            cursor = pg.Rect(0, 0, CHAR_WIDTH, 2)
-            cursor.bottomleft = (
-                left + column * CHAR_WIDTH,
-                top + len(lines) * CHAR_HEIGHT - 1,
+            rect = cell(left + column, top + len(lines) - 1)
+            height = rect.height // 8
+            cursor = pg.Rect(
+                rect.left, rect.bottom - 3 * height // 2, rect.width, height
             )
-            canvas.fill(WHITE, cursor)
+            self.screen.fill(WHITE, cursor)
 
-    @staticmethod
-    def draw_confirmation(canvas: pg.Surface) -> None:
+    def draw_confirmation(self) -> None:
         """Ask whether to create the directory."""
         columns = max(len(line) for line, _ in CONFIRMATION)
-        draw_box(canvas, list(CONFIRMATION), RED, columns, centered=True)
+        draw_box(self.screen, list(CONFIRMATION), RED, columns, centered=True)
 
     def visible_text(self) -> str:
         """Return the part of the directory that fits, scrolled to show the cursor."""
@@ -183,29 +178,27 @@ class Install(TitleScreen):
 
 
 def draw_box(
-    canvas: pg.Surface,
+    screen: pg.Surface,
     lines: list[tuple[str, tuple[int, int, int]]],
     background: tuple[int, int, int],
     columns: int,
     *,
     centered: bool = False,
 ) -> tuple[int, int]:
-    """Draw colored lines in a box with a shadow, and return the text's corner."""
-    box = pg.Rect(
-        0,
-        0,
-        columns * CHAR_WIDTH + 2 * PADDING[0],
-        len(lines) * CHAR_HEIGHT + 2 * PADDING[1],
-    )
-    box.center = canvas.get_rect().center
-    canvas.fill(BLACK, box.move(SHADOW, SHADOW))
-    canvas.fill(background, box)
-    pg.draw.rect(canvas, WHITE, box.inflate(-2 * BORDER, -2 * BORDER), 1)
-    left, top = box.left + PADDING[0], box.top + PADDING[1]
-    for row, (line, color) in enumerate(lines):
-        if not line:
-            continue
-        image = ega.render(line, color, background, scale=1)
-        x = box.centerx - image.get_width() // 2 if centered else left
-        canvas.blit(image, (x, top + row * CHAR_HEIGHT))
-    return left, top
+    """Draw colored lines in a box with a shadow, and return the text's cell."""
+    width, height = columns + 4, len(lines) + 2
+    left, top = (TEXT_MODE[0] - width) // 2, (TEXT_MODE[1] - height) // 2
+    shadow = vga.render(" " * width, BLACK, BLACK)
+    screen.blit(shadow, cell(left + 2, top + height))
+    for row in range(top + 1, top + height):
+        screen.blit(vga.render("  ", BLACK, BLACK), cell(left + width, row))
+    border = "═" * (width - 2)
+    screen.blit(vga.render(f"╔{border}╗", WHITE, background), cell(left, top))
+    for row, (line, color) in enumerate(lines, top + 1):
+        text = line.center(columns) if centered else line.ljust(columns)
+        screen.blit(vga.render("║ ", WHITE, background), cell(left, row))
+        screen.blit(vga.render(text, color, background), cell(left + 2, row))
+        screen.blit(vga.render(" ║", WHITE, background), cell(left + width - 2, row))
+    bottom = top + height - 1
+    screen.blit(vga.render(f"╚{border}╝", WHITE, background), cell(left, bottom))
+    return left + 2, top + 1

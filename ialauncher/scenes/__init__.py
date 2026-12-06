@@ -58,6 +58,7 @@ CYAN = (0, 204, 255)
 MAGENTA = (255, 0, 204)
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
+LIGHT_GRAY = (170, 170, 170)
 GRID_LARGER = {pg.K_MINUS, pg.K_KP_MINUS}
 GRID_SMALLER = {pg.K_PLUS, pg.K_EQUALS, pg.K_KP_PLUS}
 CHECK_INTERVAL = 100  # milliseconds
@@ -160,14 +161,13 @@ class TitleScreen(Scene):
         canvas = self.canvas
         canvas.blit(self.title, (0, 0))
         canvas.blit(self.gradient, self.BAR, progress)
-        canvas = pg.transform.scale_by(canvas, 2)
-        self.draw_overlay(canvas)
         self.screen.fill(BLACK)
         target = letterbox(self.screen.get_rect())
         self.screen.blit(sharp_scale(canvas, target.size), target)
+        self.draw_overlay()
 
-    def draw_overlay(self, canvas: pg.Surface) -> None:
-        """Draw on top of the title screen, at twice its resolution."""
+    def draw_overlay(self) -> None:
+        """Draw on top of the title screen."""
 
     def overlay_state(self) -> object:
         """Return what draw_overlay() depends on, to redraw only when it changes."""
