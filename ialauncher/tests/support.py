@@ -373,6 +373,7 @@ class HeadlessTestCase(unittest.TestCase):
         for name, fake in (
             ("is_downloaded", is_downloaded),
             ("is_ready", is_ready),
+            ("is_stale", lambda _: False),
             ("reset", reset),
             ("download", start_download),
             ("unzip", start_unzip),

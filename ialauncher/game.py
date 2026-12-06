@@ -313,6 +313,10 @@ class Game:
         unzipping = self.unzip_thread is not None and self.unzip_thread.is_alive()
         return self.gamedir.is_dir() and not unzipping
 
+    def is_stale(self) -> bool:
+        """Return whether an older version unzipped the game without its root."""
+        return self.gamedir.is_dir() and not self.drive_c.is_dir()
+
     def is_downloaded(self) -> bool:
         """Return whether the game has been downloaded or unzipped."""
         return self.is_ready() or all(

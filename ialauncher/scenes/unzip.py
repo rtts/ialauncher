@@ -32,6 +32,9 @@ class Unzip(Scene):
         """Start unzipping, and continue when it's done or not needed."""
         self.unchanged = True
         if self.thread is None:
+            if self.game.is_stale():
+                # Ruthlessly reset rootless games.
+                self.game.reset()
             if self.game.is_ready() or not self.game.is_downloaded():
                 return self.then
             self.thread = self.game.unzip()
