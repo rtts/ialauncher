@@ -5,13 +5,13 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import options, vga
+from ialauncher import options
 from ialauncher.bios import speaker
 from ialauncher.config import default_games_dir, read_games_dir, write_games_dir
 from ialauncher.engine import NextScene
-from ialauncher.utils import TEXT_MODE, cell, show_error
+from ialauncher.utils import cell, show_error
 
-from . import BLACK, WHITE, Scene, TitleScreen
+from . import WHITE, Scene, TitleScreen, draw_box
 
 BLUE = (0, 0, 170)
 RED = (170, 0, 0)
@@ -154,7 +154,7 @@ class Install(TitleScreen):
         """Draw the question and the directory, with a blinking cursor."""
         lines = [(line, WHITE) for line in QUESTION]
         lines += [("", WHITE), (PROMPT + self.visible_text(), WHITE)]
-        left, top = draw_box(self.screen, lines, BLUE, COLUMNS)
+        left, top = draw_box(self.screen, lines, (WHITE, BLUE), COLUMNS)
         if (pg.time.get_ticks() - self.blink_start) // BLINK_INTERVAL % 2 == 0:
             column = len(PROMPT) + self.cursor - self.offset
             rect = cell(left + column, top + len(lines) - 1)
@@ -167,7 +167,8 @@ class Install(TitleScreen):
     def draw_confirmation(self) -> None:
         """Ask whether to create the directory."""
         columns = max(len(line) for line, _ in CONFIRMATION)
-        draw_box(self.screen, list(CONFIRMATION), RED, columns, centered=True)
+        lines = [(line.center(columns), color) for line, color in CONFIRMATION]
+        draw_box(self.screen, lines, (WHITE, RED), columns)
 
     def visible_text(self) -> str:
         """Return the part of the directory that fits, scrolled to show the cursor."""
@@ -175,30 +176,3 @@ class Install(TitleScreen):
         self.offset = min(self.offset, self.cursor)
         self.offset = max(self.offset, self.cursor - width)
         return self.text[self.offset : self.offset + width + 1]
-
-
-def draw_box(
-    screen: pg.Surface,
-    lines: list[tuple[str, tuple[int, int, int]]],
-    background: tuple[int, int, int],
-    columns: int,
-    *,
-    centered: bool = False,
-) -> tuple[int, int]:
-    """Draw colored lines in a box with a shadow, and return the text's cell."""
-    width, height = columns + 4, len(lines) + 2
-    left, top = (TEXT_MODE[0] - width) // 2, (TEXT_MODE[1] - height) // 2
-    shadow = vga.render(" " * width, BLACK, BLACK)
-    screen.blit(shadow, cell(left + 2, top + height))
-    for row in range(top + 1, top + height):
-        screen.blit(vga.render("  ", BLACK, BLACK), cell(left + width, row))
-    border = "═" * (width - 2)
-    screen.blit(vga.render(f"╔{border}╗", WHITE, background), cell(left, top))
-    for row, (line, color) in enumerate(lines, top + 1):
-        text = line.center(columns) if centered else line.ljust(columns)
-        screen.blit(vga.render("║ ", WHITE, background), cell(left, row))
-        screen.blit(vga.render(text, color, background), cell(left + 2, row))
-        screen.blit(vga.render(" ║", WHITE, background), cell(left + width - 2, row))
-    bottom = top + height - 1
-    screen.blit(vga.render(f"╚{border}╝", WHITE, background), cell(left, bottom))
-    return left + 2, top + 1

@@ -4,13 +4,13 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import options, vga
+from ialauncher import options
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Game, MetadataError
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import TEXT_MODE, cell, find_emulator, show_error
+from ialauncher.utils import find_emulator, show_error
 
-from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, hero
+from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, draw_box, hero
 from .download import Download
 from .play import Play
 from .starfield import Starfield
@@ -315,6 +315,5 @@ class Browse(Scene):
 
     def draw_message(self) -> None:
         """Draw the message in the middle of the screen."""
-        text = f" {self.message} "
-        column, row = (TEXT_MODE[0] - len(text)) // 2, TEXT_MODE[1] // 2
-        self.screen.blit(vga.render(text, BLACK, MAGENTA), cell(column, row))
+        lines = [(self.message, BLACK)]
+        draw_box(self.screen, lines, (BLACK, MAGENTA), len(self.message))

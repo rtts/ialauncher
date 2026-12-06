@@ -43,16 +43,24 @@ Scene transitions:
 - Any > close > quit
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import override
 
 import pygame as pg
 
-from ialauncher import engine
+from ialauncher import engine, vga
 from ialauncher.cheats import cheat
 from ialauncher.engine import NextScene
 from ialauncher.gamelist import LOADING_FAILED
-from ialauncher.utils import gradient, letterbox, sharp_scale, show_error
+from ialauncher.utils import (
+    TEXT_MODE,
+    cell,
+    gradient,
+    letterbox,
+    sharp_scale,
+    show_error,
+)
 
 CYAN = (0, 204, 255)
 MAGENTA = (255, 0, 204)
@@ -199,6 +207,36 @@ class Blackout(Scene):
     def get_events(self) -> list[pg.event.Event]:
         """Wait until it's time to check on DOSBox again."""
         return [pg.event.wait(CHECK_INTERVAL)]
+
+
+def draw_box(
+    screen: pg.Surface,
+    lines: Sequence[tuple[str, tuple[int, int, int]]],
+    colors: tuple[tuple[int, int, int], tuple[int, int, int]],
+    columns: int,
+) -> tuple[int, int]:
+    """Draw colored lines in a box with border and background colors, and a shadow.
+
+    Return the cell where the text starts.
+    """
+    border, background = colors
+    width, height = columns + 4, len(lines) + 2
+    left, top = (TEXT_MODE[0] - width) // 2, (TEXT_MODE[1] - height) // 2
+    shadow = vga.render(" " * width, BLACK, BLACK)
+    screen.blit(shadow, cell(left + 2, top + height))
+    for row in range(top + 1, top + height):
+        screen.blit(vga.render("  ", BLACK, BLACK), cell(left + width, row))
+    line = "─" * (width - 2)
+    screen.blit(vga.render(f"┌{line}┐", border, background), cell(left, top))
+    for row, (text, color) in enumerate(lines, top + 1):
+        screen.blit(vga.render("│ ", border, background), cell(left, row))
+        screen.blit(
+            vga.render(text.ljust(columns), color, background), cell(left + 2, row)
+        )
+        screen.blit(vga.render(" │", border, background), cell(left + width - 2, row))
+    bottom = top + height - 1
+    screen.blit(vga.render(f"└{line}┘", border, background), cell(left, bottom))
+    return left + 2, top + 1
 
 
 # Close your eyes!
