@@ -1,0 +1,12 @@
+;; Red Hell Instalit Script
+
+SetBackgroundCharTo B0
+SetMainBorderTo wide
+SetTopLineAttrTo WhiteOnRed
+SetTopLineTo " Red Hell v1.2 Installation "
+SetBottomLineAttrTo WhiteOnRed
+SetBottomLineTo " Copyright (c) 1993, 1994 by Castleworks Gameware "
+
+QueAllFiles IfNotEqual noinquiry
+GetQuedFiles
+
