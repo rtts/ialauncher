@@ -1,6 +1,5 @@
 """Helper functions."""
 
-import math
 import ssl
 from typing import TYPE_CHECKING
 
@@ -35,26 +34,6 @@ def text_area() -> pg.Rect:
     return letterbox(pg.Rect((0, 0), pg.display.get_window_size()))
 
 
-def cell(column: int, row: int) -> pg.Rect:
-    """Return the cell of the 80x25 text grid on the letterboxed display."""
-    area = text_area()
-    left = area.left + round(column * area.width / TEXT_MODE[0])
-    top = area.top + round(row * area.height / TEXT_MODE[1])
-    right = area.left + round((column + 1) * area.width / TEXT_MODE[0])
-    bottom = area.top + round((row + 1) * area.height / TEXT_MODE[1])
-    return pg.Rect(left, top, right - left, bottom - top)
-
-
-def fill_cells(image: pg.Surface, columns: int) -> pg.Surface:
-    """Return the image scaled to cover a row of columns cells, without gaps."""
-    area = text_area()
-    size = (
-        math.ceil(columns * area.width / TEXT_MODE[0]),
-        math.ceil(area.height / TEXT_MODE[1]),
-    )
-    return sharp_scale(image, size)
-
-
 def sharp_scale(image: pg.Surface, size: tuple[int, int]) -> pg.Surface:
     """Emulate DOSBox Staging's "sharp" shader.
 
@@ -66,7 +45,8 @@ def sharp_scale(image: pg.Surface, size: tuple[int, int]) -> pg.Surface:
         max(1, size[0] // width) * width,
         max(1, size[1] // height) * height,
     )
-    image = image.convert(32)
+    if not image.get_flags() & pg.SRCALPHA:
+        image = image.convert(32)
     if prescaled != (width, height):
         image = pg.transform.scale(image, prescaled)
     if prescaled == size:

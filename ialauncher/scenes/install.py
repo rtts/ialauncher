@@ -5,11 +5,11 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import options
+from ialauncher import options, vga
 from ialauncher.bios import speaker
 from ialauncher.config import default_games_dir, read_games_dir, write_games_dir
 from ialauncher.engine import NextScene
-from ialauncher.utils import cell, show_error
+from ialauncher.utils import show_error
 
 from . import WHITE, Scene, TitleScreen, draw_box
 
@@ -28,7 +28,6 @@ CONFIRMATION = (
 )
 PROMPT = "\x10 "
 COLUMNS = 56
-BLINK_INTERVAL = 250
 ENTER_KEYS = {pg.K_RETURN, pg.K_KP_ENTER}
 
 
@@ -42,7 +41,6 @@ class Install(TitleScreen):
         self.text = str(self.games_dir or default_games_dir())
         self.cursor = len(self.text)
         self.offset = 0
-        self.blink_start = 0
         self.confirming = False
         super().__init__()
 
@@ -64,8 +62,7 @@ class Install(TitleScreen):
     @override
     def overlay_state(self) -> object:
         """Return the text, cursor, mode, and whether the cursor blinks on."""
-        blink = (pg.time.get_ticks() - self.blink_start) // BLINK_INTERVAL % 2
-        return self.text, self.cursor, self.confirming, blink
+        return self.text, self.cursor, self.confirming, vga.buffer.blink_on
 
     @override
     def draw_overlay(self) -> None:
@@ -83,7 +80,7 @@ class Install(TitleScreen):
         """
         if event.type != pg.KEYDOWN:
             return None
-        self.blink_start = pg.time.get_ticks()
+        vga.buffer.restart_blink()
         if event.key == pg.K_ESCAPE:
             return False
         if self.confirming:
@@ -154,21 +151,15 @@ class Install(TitleScreen):
         """Draw the question and the directory, with a blinking cursor."""
         lines = [(line, WHITE) for line in QUESTION]
         lines += [("", WHITE), (PROMPT + self.visible_text(), WHITE)]
-        left, top = draw_box(self.screen, lines, (WHITE, BLUE), COLUMNS)
-        if (pg.time.get_ticks() - self.blink_start) // BLINK_INTERVAL % 2 == 0:
-            column = len(PROMPT) + self.cursor - self.offset
-            rect = cell(left + column, top + len(lines) - 1)
-            height = rect.height // 8
-            cursor = pg.Rect(
-                rect.left, rect.bottom - 3 * height // 2, rect.width, height
-            )
-            self.screen.fill(WHITE, cursor)
+        left, top = draw_box(lines, (WHITE, BLUE), COLUMNS)
+        column = len(PROMPT) + self.cursor - self.offset
+        vga.buffer.cursor = left + column, top + len(lines) - 1
 
     def draw_confirmation(self) -> None:
         """Ask whether to create the directory."""
         columns = max(len(line) for line, _ in CONFIRMATION)
         lines = [(line.center(columns), color) for line, color in CONFIRMATION]
-        draw_box(self.screen, lines, (WHITE, RED), columns)
+        draw_box(lines, (WHITE, RED), columns)
 
     def visible_text(self) -> str:
         """Return the part of the directory that fits, scrolled to show the cursor."""

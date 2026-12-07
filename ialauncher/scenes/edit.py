@@ -10,7 +10,7 @@ from ialauncher import config, vga
 from ialauncher.engine import NextScene
 from ialauncher.game import DOSBOX_DEFAULTS, NOT_APPLICABLE, Game
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import TEXT_MODE, cell
+from ialauncher.utils import TEXT_MODE
 
 from . import BLACK, LIGHT_GRAY
 from .browse import IDLE
@@ -137,7 +137,7 @@ class Edit(Hero):
         width = max(map(len, lines))
         for row, line in enumerate(lines[: TEXT_MODE[1]]):
             text = f" {line.ljust(width)} "
-            self.screen.blit(vga.render(text, LIGHT_GRAY, BLACK), cell(0, row))
+            vga.buffer.write(0, row, text, (LIGHT_GRAY, BLACK))
 
     @staticmethod
     def where_was_i() -> None:

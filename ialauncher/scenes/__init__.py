@@ -55,7 +55,6 @@ from ialauncher.engine import NextScene
 from ialauncher.gamelist import LOADING_FAILED
 from ialauncher.utils import (
     TEXT_MODE,
-    cell,
     gradient,
     letterbox,
     sharp_scale,
@@ -172,6 +171,7 @@ class TitleScreen(Scene):
         self.screen.fill(BLACK)
         target = letterbox(self.screen.get_rect())
         self.screen.blit(sharp_scale(canvas, target.size), target)
+        vga.buffer.clear()
         self.draw_overlay()
 
     def draw_overlay(self) -> None:
@@ -210,32 +210,27 @@ class Blackout(Scene):
 
 
 def draw_box(
-    screen: pg.Surface,
     lines: Sequence[tuple[str, tuple[int, int, int]]],
     colors: tuple[tuple[int, int, int], tuple[int, int, int]],
     columns: int,
 ) -> tuple[int, int]:
-    """Draw colored lines in a box with border and background colors, and a shadow.
+    """Write colored lines in a box with border and background colors, and a shadow.
 
     Return the cell where the text starts.
     """
-    border, background = colors
+    _, background = colors
     width, height = columns + 4, len(lines) + 2
     left, top = (TEXT_MODE[0] - width) // 2, (TEXT_MODE[1] - height) // 2
-    shadow = vga.render(" " * width, BLACK, BLACK)
-    screen.blit(shadow, cell(left + 2, top + height))
+    write = vga.buffer.write
+    write(left + 2, top + height, " " * width, (BLACK, BLACK))
     for row in range(top + 1, top + height):
-        screen.blit(vga.render("  ", BLACK, BLACK), cell(left + width, row))
+        write(left + width, row, "  ", (BLACK, BLACK))
     line = "─" * (width - 2)
-    screen.blit(vga.render(f"┌{line}┐", border, background), cell(left, top))
+    write(left, top, f"┌{line}┐", colors)
     for row, (text, color) in enumerate(lines, top + 1):
-        screen.blit(vga.render("│ ", border, background), cell(left, row))
-        screen.blit(
-            vga.render(text.ljust(columns), color, background), cell(left + 2, row)
-        )
-        screen.blit(vga.render(" │", border, background), cell(left + width - 2, row))
-    bottom = top + height - 1
-    screen.blit(vga.render(f"└{line}┘", border, background), cell(left, bottom))
+        write(left, row, f"│ {text.ljust(columns)} │", colors)
+        write(left + 2, row, text.ljust(columns), (color, background))
+    write(left, top + height - 1, f"└{line}┘", colors)
     return left + 2, top + 1
 
 

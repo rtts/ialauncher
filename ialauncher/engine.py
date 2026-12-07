@@ -27,7 +27,7 @@ from typing import Literal, final
 
 import pygame as pg
 
-from ialauncher import audio
+from ialauncher import audio, vga
 from ialauncher.bios import held_keys, kb_int
 
 type NextScene = Scene | Literal[False] | None
@@ -49,6 +49,7 @@ def run(scene: NextScene, title: str = "Game", *, fullscreen: bool = True) -> No
     while scene:
         pg.event.clear()
         held_keys.clear()
+        vga.buffer.clear()
         scene = scene._run(screen)  # noqa: SLF001 - the only caller
         if pg.event.peek(pg.QUIT):  # Also when it quit and returned a scene
             break
@@ -108,8 +109,9 @@ class Scene(ABC):
 
     @final
     def _present(self) -> None:
-        """Flip the display, unless the scene left it unchanged."""
+        """Draw the text over the frame and flip the display, unless unchanged."""
         if not self.unchanged:
+            vga.buffer.draw(self.screen)
             pg.display.flip()
         self.unchanged = False
 

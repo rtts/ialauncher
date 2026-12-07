@@ -8,7 +8,7 @@ from ialauncher import vga
 from ialauncher.emulator import EmulatorError, get_dosbox_command
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Emulator, Game
-from ialauncher.utils import TEXT_MODE, cell, show_error
+from ialauncher.utils import TEXT_MODE, show_error
 
 from . import BLACK, LIGHT_GRAY, Blackout, Scene
 
@@ -66,7 +66,7 @@ class Play(Blackout):
         """Draw the title of the game in the center of the black screen."""
         text = f"Now playing: {self.game.title}"
         column, row = (TEXT_MODE[0] - len(text)) // 2, TEXT_MODE[1] // 2
-        self.screen.blit(vga.render(text, LIGHT_GRAY, BLACK), cell(column, row))
+        vga.buffer.write(column, row, text, (LIGHT_GRAY, BLACK))
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:

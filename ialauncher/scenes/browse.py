@@ -4,7 +4,7 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import options
+from ialauncher import options, vga
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Game, MetadataError
 from ialauncher.gamelist import gamelist
@@ -68,9 +68,11 @@ class Browse(Scene):
             return next_scene
         if self.skip_frame:
             self.skip_frame = False
+            self.unchanged = True
             return None
         self.screen.fill(BLACK)
         self.draw()
+        vga.buffer.clear()
         self.draw_overlays()
         return None
 
@@ -316,4 +318,4 @@ class Browse(Scene):
     def draw_message(self) -> None:
         """Draw the message in the middle of the screen."""
         lines = [(self.message, BLACK)]
-        draw_box(self.screen, lines, (BLACK, MAGENTA), len(self.message))
+        draw_box(lines, (BLACK, MAGENTA), len(self.message))
