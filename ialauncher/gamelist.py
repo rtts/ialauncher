@@ -162,9 +162,11 @@ class Gamelist:
             self.current_game = (self.current_game - 1) % len(self.games)
 
     def random_game(self) -> None:
-        """Jump to a random autoplayable game, if any are shown."""
-        if games := [game for game in self.games if game.autoplay]:
-            self.current_game = self.games.index(random.choice(games))  # noqa: S311
+        """Jump to a random autoplayable game, weighted by 1 / autoplay time."""
+        if games := [game for game in self.games if game.autoplay > 0]:
+            weights = [1 / game.autoplay for game in games]
+            game = random.choices(games, weights)[0]  # noqa: S311
+            self.current_game = self.games.index(game)
 
 
 class GameLoader(Thread):
