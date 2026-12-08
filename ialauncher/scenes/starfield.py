@@ -176,6 +176,9 @@ class Starfield(Scene):
             game = random.choice(self.games)  # noqa: S311
         x = 0.0 if center else random.triangular(-width / 2, width / 2)  # noqa: S311
         y = 0.0 if center else random.triangular(-height / 2, height / 2)  # noqa: S311
+        if not center and abs(x) < ZOOM / 2 and abs(y) < ZOOM / 2:
+            x = random.triangular(-width / 2, width / 2)  # noqa: S311
+            y = random.triangular(-height / 2, height / 2)  # noqa: S311
         return Star(x, y, 1, game, size=1, image=self.image(game, 1))
 
     def image(self, game: Game, size: int) -> pg.Surface:
