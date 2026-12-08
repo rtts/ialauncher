@@ -169,11 +169,10 @@ class Starfield(Scene):
     def star(self, *, center: bool = False) -> Star:
         """Return a new star at depth z = 1, optionally in the exact center."""
         width, height = self.screen.get_size()
-        autoplayable = [game for game in self.games if game.autoplay] if center else []
-        if autoplayable:
-            weights = [game.autoplay for game in autoplayable]
-            game = random.choices(autoplayable, weights)[0]  # noqa: S311
-        else:
+        if center:
+            gamelist.random_game(balanced=False)
+        game = gamelist.get_current_game() if center else None
+        if not (game and game.autoplay):
             game = random.choice(self.games)  # noqa: S311
         x = 0.0 if center else random.triangular(-width / 2, width / 2)  # noqa: S311
         y = 0.0 if center else random.triangular(-height / 2, height / 2)  # noqa: S311

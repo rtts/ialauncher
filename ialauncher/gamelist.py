@@ -1,5 +1,8 @@
 """The list of games."""
 
+import bisect
+import itertools
+import math
 import random
 import re
 import traceback
@@ -15,6 +18,7 @@ from .watcher import MetadataWatcher
 GAMES_LOADED = pg.event.custom_type()
 LOADING_FAILED = pg.event.custom_type()
 BATCH_SIZE = 30
+GOLDEN_STEP = (math.sqrt(5) - 1) / 2
 
 
 class Gamelist:
@@ -31,6 +35,8 @@ class Gamelist:
         self.query = ""
         self.loader: GameLoader | None = None
         self.watcher: MetadataWatcher | None = None
+        self.seed = random.random()  # noqa: S311
+        self.pointers = {False: random.random(), True: random.random()}  # noqa: S311
 
     def add(self, game_dir: Path, metadata: dict[str, str] | None = None) -> None:
         """Add the game in the given directory, without its title screen."""
@@ -161,12 +167,53 @@ class Gamelist:
         if self.games:
             self.current_game = (self.current_game - 1) % len(self.games)
 
-    def random_game(self) -> None:
-        """Jump to a random autoplayable game, weighted by 1 / autoplay time."""
-        if games := [game for game in self.games if game.autoplay > 0]:
-            weights = [1 / game.autoplay for game in games]
-            game = random.choices(games, weights)[0]  # noqa: S311
-            self.current_game = self.games.index(game)
+    def random_game(self, *, balanced: bool = True) -> None:
+        """Pick random game using golden ratio rotation.
+
+        Picking games at random gets the distribution right in the
+        long run, but random picks clump together. It's the birthday
+        paradox: in a room of only 23 people, two of them probably
+        share a birthday. In the same way, picking from 3000 games
+        uniformly, the first repeat already appears after about 70
+        games.
+
+        Using golden ratio rotation avoids that. The golden ratio
+        minus one, about 0.618, is the "most irrational" number: no
+        fraction with a small denominator comes close to it. So when
+        you keep stepping around a circle by that amount, the steps
+        never fall into a repeating pattern, and every new step lands
+        in one of the biggest gaps left by the earlier ones. The
+        three-gap theorem makes this exact: after any number of steps,
+        the gaps between all the points visited so far come in at most
+        three different lengths.
+
+        Two things follow when the circle is divided into arcs, one
+        per game, each as long as that game's share of the total
+        weight. First, the steps land on each arc as often as the arc
+        is long, so every game comes up exactly as often as its weight
+        says. Second, the visits to an arc are evenly spaced as well:
+        a game with a share of 1 in 500 comes up about once every 500
+        picks, not twice in quick succession by bad luck. Repeats
+        still happen, but only as often as the weights require.
+
+        The weights are determined by `balanced`. When it's true, a
+        game's weight is 1/T, where T is its autoplay time. Short
+        games come up more often, but since each pick of a game lasts
+        T seconds, the expected screen time is proportional to 1/T * T
+        = 1, so in the long run every game gets the same share of
+        screen time. When it's false, the weights are reversed: long
+        games come up more often. This is reserved for Starfield.
+        """
+        games = [game for game in self.games if game.autoplay > 0]
+        if not games:
+            return
+        games.sort(key=lambda game: hash((self.seed, game.identifier)))
+        weights = [1 / game.autoplay if balanced else game.autoplay for game in games]
+        pointer = (self.pointers[balanced] + GOLDEN_STEP) % 1
+        self.pointers[balanced] = pointer
+        ends = list(itertools.accumulate(weights))
+        index = bisect.bisect(ends, pointer * ends[-1])
+        self.current_game = self.games.index(games[min(index, len(games) - 1)])
 
 
 class GameLoader(Thread):
