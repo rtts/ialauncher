@@ -1,6 +1,5 @@
 """Starfield Simulation."""
 
-import math
 import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
@@ -27,9 +26,6 @@ ZOOM = 3
 # at warp 1. Assuming a triangular distribution of stars, they complete
 # the integral of 4z² - 4z³ + z⁴ from 0 to 1 = 8/15 of the flight.
 LIFESPAN = 8 / 15 * 100 / SPEED
-
-# Stars that grow larger than this many pixels are discarded.
-MAX_SIZE = 50_000
 
 
 @dataclass(slots=True)
@@ -103,7 +99,6 @@ class Starfield(Scene):
         width, height = self.screen.get_size()
         center_x, center_y = self.screen.get_rect().center
         collision_z = depth_at(height)
-        min_z = depth_at(MAX_SIZE)
 
         # Each star is a point in space, at a fixed x and y that put it
         # anywhere on the screen at depth z = 1, mostly near the center,
@@ -111,14 +106,13 @@ class Starfield(Scene):
         # frame. Dividing x and y by z projects it onto the screen.
         stars = []
         blits = []
-        close = []
         for star in self.stars:
             star.z -= self.step
             if star.x == star.y == 0 and star.z <= collision_z:
                 # Collision!
                 gamelist.current_game = gamelist.games.index(star.game)
                 return hero.Hero(screensaver=True)
-            if star.z < min_z:
+            if star.z < self.step / 2:
                 continue
             scale = 1 / star.z
             size = size_at(star.z)
@@ -127,16 +121,11 @@ class Starfield(Scene):
             if not (-size < left < width and -size < top < height):
                 continue
             stars.append(star)
-            if size > height:
-                close.append((star.game, left, top, size))
-                continue
             if size != star.size:
                 star.size = size
                 star.image = self.image(star.game, size)
             blits.append((star.image, (left, top)))
         self.screen.fblits(blits)
-        for game, left, top, size in close:
-            self.draw_close(game, left, top, size)
 
         # Replace the stars that left, and add more until the field is full.
         left = len(self.stars) - len(stars)
@@ -190,23 +179,6 @@ class Starfield(Scene):
             return dot
         thumbnail = game.get_titlescreen((size, size)) or pg.Surface((1, 1))
         return sharp_scale(thumbnail, (size, size))
-
-    def draw_close(self, game: Game, left: float, top: float, size: int) -> None:
-        """Draw a star larger than the screen, scaling up only the part in view."""
-        image = game.get_titlescreen((size, size))
-        if image is None:
-            return
-        image_width, image_height = image.get_size()
-        width, height = self.screen.get_size()
-        pixel_width, pixel_height = size / image_width, size / image_height
-        x0 = max(0, math.floor(-left / pixel_width))
-        x1 = min(image_width, math.ceil((width - left) / pixel_width))
-        y0 = max(0, math.floor(-top / pixel_height))
-        y1 = min(image_height, math.ceil((height - top) / pixel_height))
-        part = image.subsurface((x0, y0, x1 - x0, y1 - y0))
-        scaled_size = round((x1 - x0) * pixel_width), round((y1 - y0) * pixel_height)
-        position = round(left + x0 * pixel_width), round(top + y0 * pixel_height)
-        self.screen.blit(sharp_scale(part, scaled_size), position)
 
     @override
     def get_events(self) -> list[pg.event.Event]:
