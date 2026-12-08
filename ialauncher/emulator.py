@@ -72,12 +72,15 @@ def get_qemu_command() -> list[str]:
 
 def get_dosbox_options() -> list[str]:
     """Return the options that DOSBox Staging runs everything with."""
-    args = ["-fullscreen", "--nolocalconf", "--set", "shader=sharp"]
+    settings = {"shader": "sharp", "shell_config_shortcuts": "on"}
     if not has_opengl():
-        args.extend(["--set", "output=texture"])
-    args.extend(["-c", "@mixer master 88 pcspeaker 33 /noshow"])
+        settings["output"] = "texture"
     if options.muted:
-        args.extend(["--set", "nosound=true"])
+        settings["nosound"] = "true"
+    args = ["-fullscreen", "--nolocalconf"]
+    for key, value in settings.items():
+        args.extend(["--set", f"{key}={value}"])
+    args.extend(["-c", "@mixer master 88 pcspeaker 33 /noshow"])
     return args
 
 
