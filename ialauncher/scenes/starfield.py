@@ -19,13 +19,16 @@ if TYPE_CHECKING:
     from .browse import Browse
 
 FPS = 60
-SPEED = 5
+SPEED = 3
 ZOOM = 3
+SHAPE = 3
 
 # How long stars live on average before they leave the screen, in seconds
-# at warp 1. Assuming a triangular distribution of stars, they complete
-# the integral of 4z² - 4z³ + z⁴ from 0 to 1 = 8/15 of the flight.
-LIFESPAN = 8 / 15 * 100 / SPEED
+# at warp 1. A star at depth z is on screen with probability
+# p(z) = (1 - (1 - z)^(SHAPE + 1))², so they complete ∫p(z) from 0 to 1
+# = 1 - 2/(SHAPE + 2) + 1/(2·SHAPE + 3) of the flight, which is 8/15
+# for a triangular distribution (SHAPE = 1).
+LIFESPAN = (1 - 2 / (SHAPE + 2) + 1 / (2 * SHAPE + 3)) * 100 / SPEED
 
 
 @dataclass(slots=True)
@@ -77,10 +80,9 @@ class Starfield(Scene):
             top = height // 2 - size // 2 + star.y * scale
             if -size < left < width and -size < top < height:
                 full += 1
-                # A star at depth z is on screen with a probability of
-                # p(z) = (2z - z²)², so most visible stars are far away.
-                # Keeping them with probability z therefore keeps
-                # ∫z·p(z) / ∫p(z) = (11/30) / (8/15) = 11/16 ≈ 69% of stars
+                # Most visible stars are far away, so keeping them with
+                # probability z keeps ∫z·p(z) / ∫p(z) of them, which is
+                # (11/30) / (8/15) = 11/16 ≈ 69% for a triangular distribution.
                 if random.random() < star.z:  # noqa: S311
                     self.stars.append(star)
         self.stars.sort(key=lambda star: star.z, reverse=True)
@@ -163,11 +165,11 @@ class Starfield(Scene):
         game = gamelist.get_current_game() if center else None
         if not (game and game.autoplay):
             game = random.choice(self.games)  # noqa: S311
-        x = 0.0 if center else random.triangular(-width / 2, width / 2)  # noqa: S311
-        y = 0.0 if center else random.triangular(-height / 2, height / 2)  # noqa: S311
+        x = 0.0 if center else spread(width / 2)
+        y = 0.0 if center else spread(height / 2)
         if not center and abs(x) < ZOOM / 2 and abs(y) < ZOOM / 2:
-            x = random.triangular(-width / 2, width / 2)  # noqa: S311
-            y = random.triangular(-height / 2, height / 2)  # noqa: S311
+            x = spread(width / 2)
+            y = spread(height / 2)
         return Star(x, y, 1, game, size=1, image=self.image(game, 1))
 
     def image(self, game: Game, size: int) -> pg.Surface:
@@ -185,6 +187,12 @@ class Starfield(Scene):
         """Run at FPS frames per second."""
         self.clock.tick(FPS)
         return pg.event.get()
+
+
+def spread(half: float) -> float:
+    """Return a random offset from -half to half, peaked at 0 by SHAPE."""
+    distance = half * (1 - random.random() ** (1 / (SHAPE + 1)))  # noqa: S311
+    return random.choice((distance, -distance))  # noqa: S311
 
 
 def size_at(z: float) -> int:
