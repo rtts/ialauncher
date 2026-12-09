@@ -20,13 +20,13 @@ if TYPE_CHECKING:
     from .browse import Browse
 
 FPS = 60
-SPEED = 5
+SPEED = 4
 ZOOM = 3
 SHAPE = 3
 WAVES = 16
 SMALLEST = 0.05
 LARGEST = 0.5
-CONTRAST = 1
+CONTRAST = 2
 
 
 @dataclass(slots=True)
