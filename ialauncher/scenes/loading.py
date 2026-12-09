@@ -59,7 +59,7 @@ class Loading(TitleScreen):
                 # prevent 100% CPU.
                 self.clock.tick(30)
 
-                self.download_game()
+                self.download_game(30)
             else:
                 self.load_games(30)
         except MetadataError as e:
@@ -104,14 +104,14 @@ class Loading(TitleScreen):
             gamelist.add(path, metadata)
             number_of_games -= 1
 
-    def download_game(self) -> None:
-        """Download the next game that is missing any of its downloads."""
+    def download_game(self, number_of_games: int) -> None:
+        """Download the first of the next N games that is missing any downloads."""
         if self.downloading:
             thread = self.downloading.download_thread
             if thread is not None and thread.is_alive():
                 return
             self.downloading = None
-        while self.todo:
+        while self.todo and number_of_games:
             path, _ = self.todo.pop()
             gamelist.add(path)
             game = gamelist.games[-1]
@@ -120,6 +120,7 @@ class Loading(TitleScreen):
                 self.downloading = game
                 game.download()
                 return
+            number_of_games -= 1
 
     def done(self) -> NextScene:
         """Choose the next scene."""

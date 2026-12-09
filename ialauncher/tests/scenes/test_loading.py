@@ -1,8 +1,11 @@
 """Loading: loading all games behind a progress bar."""
 
+from unittest import mock
+
 import pygame as pg
 
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import loading as loading_module
 from ialauncher.scenes.hero import Hero
 from ialauncher.scenes.loading import Loading
 from ialauncher.tests.support import GAMES_DIR, HeadlessTestCase, Script, find_games
@@ -36,3 +39,16 @@ class TestLoading(HeadlessTestCase):
         yield from self.wait_until_quit()
         self.assertEqual(len(self.downloads), 3)
         self.assertEqual(set(self.files.values()), {"downloaded"})
+
+    def test_slurp_downloaded(self) -> Script:
+        """With every game downloaded, slurping fills the bar over many frames."""
+        self.enterContext(
+            mock.patch.object(loading_module, "downloaded_filenames", return_value=[])
+        )
+        frames = 0
+        scene = yield Loading(slurp=True)
+        while scene is not None:
+            frames += 1
+            scene = yield None
+        self.assertGreater(frames, 10)
+        self.assertEqual(self.downloads, [])
