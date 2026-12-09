@@ -2,7 +2,6 @@
 
 import pygame as pg
 
-from ialauncher import options
 from ialauncher.scenes import BLACK
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import Hero
@@ -15,17 +14,6 @@ class TestStarfield(HeadlessTestCase):
     """Starfield."""
 
     loaded = True
-
-    def test_filling(self) -> Script:
-        """The field starts with few stars nearby and more further away."""
-        starfield = Starfield(Hero())
-        yield starfield
-        stars = starfield.stars
-        self.assertLess(len(stars), options.density)
-        self.assertGreater(len(stars), options.density // 4)
-        near = sum(2 * star.z < 1 for star in stars)
-        self.assertLess(near, len(stars) - near)
-        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_far_to_near(self) -> Script:
         """Stars are drawn from far to near, also after adding a center star."""

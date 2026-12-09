@@ -1,5 +1,6 @@
 """Starfield Simulation."""
 
+import math
 import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
@@ -19,16 +20,13 @@ if TYPE_CHECKING:
     from .browse import Browse
 
 FPS = 60
-SPEED = 3
+SPEED = 5
 ZOOM = 3
 SHAPE = 3
-
-# How long stars live on average before they leave the screen, in seconds
-# at warp 1. A star at depth z is on screen with probability
-# p(z) = (1 - (1 - z)^(SHAPE + 1))², so they complete ∫p(z) from 0 to 1
-# = 1 - 2/(SHAPE + 2) + 1/(2·SHAPE + 3) of the flight, which is 8/15
-# for a triangular distribution (SHAPE = 1).
-LIFESPAN = (1 - 2 / (SHAPE + 2) + 1 / (2 * SHAPE + 3)) * 100 / SPEED
+WAVES = 16
+SMALLEST = 0.05
+LARGEST = 0.5
+CONTRAST = 1
 
 
 @dataclass(slots=True)
@@ -54,37 +52,24 @@ class Starfield(Scene):
         self.dots: dict[Game, pg.Surface] = {}
         self.games = gamelist.games
         self.step = options.warp * SPEED / (100 * FPS)
-        # Filling at this rate prevents "waves" of stars.
-        self.rate = options.density * options.warp / (LIFESPAN * FPS)
-        self.due = 0.0
+        self.distance = 0.0
+        self.plasma = Plasma()
         # Chance per frame of adding a star in the exact center.
         self.chance = 1 / (options.mtbc * FPS) if options.mtbc else 0
         self.jukebox = Jukebox()
 
     @override
     def start(self) -> NextScene:
-        """Fill the field with few stars nearby and more further away.
-
-        Stars at depth z are kept with probability z, so the field gets
-        denser as we fly in. Counting the stars that are on screen, also
-        the ones not kept, prevents "waves" of stars.
-        """
+        """Fill the field with stars at random depths."""
         width, height = self.screen.get_size()
-        full = 0
-        while full < options.density:
-            star = self.star()
-            star.z = 1 - random.random()  # noqa: S311
+        while len(self.stars) < options.density:
+            star = self.star(random.uniform(0.33, 1))  # noqa: S311
             scale = 1 / star.z
             size = size_at(star.z)
             left = width // 2 - size // 2 + star.x * scale
             top = height // 2 - size // 2 + star.y * scale
             if -size < left < width and -size < top < height:
-                full += 1
-                # Most visible stars are far away, so keeping them with
-                # probability z keeps ∫z·p(z) / ∫p(z) of them, which is
-                # (11/30) / (8/15) = 11/16 ≈ 69% for a triangular distribution.
-                if random.random() < star.z:  # noqa: S311
-                    self.stars.append(star)
+                self.stars.append(star)
         self.stars.sort(key=lambda star: star.z, reverse=True)
         self.jukebox.start()
         return None
@@ -129,13 +114,8 @@ class Starfield(Scene):
             blits.append((star.image, (left, top)))
         self.screen.fblits(blits)
 
-        # Replace the stars that left, and add more until the field is full.
-        left = len(self.stars) - len(stars)
-        self.due += self.rate
-        due = int(self.due)
-        self.due -= due
-        new = min(max(left, due), options.density - len(stars))
-        self.stars = [self.star() for _ in range(new)] + stars
+        self.distance += self.step
+        self.stars = [self.star() for _ in range(options.density - len(stars))] + stars
 
         if random.random() < self.chance:  # noqa: S311
             self.stars.insert(0, self.star(center=True))
@@ -157,20 +137,23 @@ class Starfield(Scene):
             return None
         return self.referrer if event.key == pg.K_ESCAPE else None
 
-    def star(self, *, center: bool = False) -> Star:
-        """Return a new star at depth z = 1, optionally in the exact center."""
+    def star(self, z: float = 1, *, center: bool = False) -> Star:
+        """Return a new star at depth z, optionally in the exact center."""
         width, height = self.screen.get_size()
         if center:
             gamelist.random_game(balanced=False)
         game = gamelist.get_current_game() if center else None
         if not (game and game.autoplay):
             game = random.choice(self.games)  # noqa: S311
-        x = 0.0 if center else spread(width / 2)
-        y = 0.0 if center else spread(height / 2)
-        if not center and abs(x) < ZOOM / 2 and abs(y) < ZOOM / 2:
+        x = y = 0.0
+        while not center:
             x = spread(width / 2)
             y = spread(height / 2)
-        return Star(x, y, 1, game, size=1, image=self.image(game, 1))
+            outside = abs(x) >= ZOOM / 2 or abs(y) >= ZOOM / 2
+            glow = self.plasma(x / height, y / height, self.distance + z)
+            if outside and random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
+                break
+        return Star(x, y, z, game, size=1, image=self.image(game, 1))
 
     def image(self, game: Game, size: int) -> pg.Surface:
         """Return the game's title screen as a star of the given size."""
@@ -187,6 +170,25 @@ class Starfield(Scene):
         """Run at FPS frames per second."""
         self.clock.tick(FPS)
         return pg.event.get()
+
+
+class Plasma:
+    """A mix of WAVES sine waves frozen in space in random directions."""
+
+    def __init__(self) -> None:
+        """Pick a random direction, wavelength and phase for each wave."""
+        self.waves = []
+        for _ in range(WAVES):
+            direction = [random.gauss(0, 1) for _ in range(3)]
+            wavelength = random.uniform(SMALLEST, LARGEST)  # noqa: S311
+            k = 2 * math.pi / (wavelength * math.hypot(*direction))
+            phase = random.uniform(0, 2 * math.pi)  # noqa: S311
+            self.waves.append((*(k * d for d in direction), phase))
+
+    def __call__(self, x: float, y: float, z: float) -> float:
+        """Return the mix at x, y, z in screen heights, mostly from -2 to 2."""
+        waves = (math.sin(a * x + b * y + c * z + p) for a, b, c, p in self.waves)
+        return math.sqrt(2 / WAVES) * sum(waves)
 
 
 def spread(half: float) -> float:
