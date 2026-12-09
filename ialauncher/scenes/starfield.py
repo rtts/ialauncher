@@ -91,18 +91,19 @@ class Starfield(Scene):
         # anywhere on the screen at depth z = 1, mostly near the center,
         # and moves toward the viewer at z = 0 by the same distance every
         # frame. Dividing x and y by z projects it onto the screen.
+        step = self.step
         stars = []
         blits = []
         for star in self.stars:
-            star.z -= self.step
-            if star.x == star.y == 0 and star.z <= collision_z:
+            star.z = z = star.z - step
+            if z <= collision_z and star.x == star.y == 0:
                 # Collision!
                 gamelist.current_game = gamelist.games.index(star.game)
                 return hero.Hero(screensaver=True)
-            if star.z < self.step / 2:
+            if z < step / 2:
                 continue
-            scale = 1 / star.z
-            size = size_at(star.z)
+            scale = 1 / z
+            size = int(1 + ZOOM * (scale - 1))
             left = center_x - size // 2 + star.x * scale
             top = center_y - size // 2 + star.y * scale
             if not (-size < left < width and -size < top < height):
