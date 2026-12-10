@@ -124,17 +124,11 @@ class Starfield(Scene):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Exit on Escape, add center star on Space, change tracks with arrows."""
+        """Exit on Escape, add center star on Space."""
         if event.type != pg.KEYDOWN:
             return None
         if event.key == pg.K_SPACE:
             self.stars.insert(0, self.star(center=True))
-            return None
-        if event.key == pg.K_RIGHT:
-            self.jukebox.next()
-            return None
-        if event.key == pg.K_LEFT:
-            self.jukebox.previous()
             return None
         return self.referrer if event.key == pg.K_ESCAPE else None
 

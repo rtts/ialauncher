@@ -81,8 +81,7 @@ class CD:
         """Read the cue sheet and put the playable tracks in the playlist."""
         self.cue = cue
         self.title = title or cue.stem
-        self.tracks = self.read_cue()
-        self.playlist = [track for track in self.tracks if track.playable]
+        self.playlist = [track for track in self.read_cue() if track.playable]
 
     def read_cue(self) -> list[Track]:
         """Return the tracks in the cue sheet with their sector ranges."""
@@ -117,11 +116,6 @@ class CD:
         lower = path.name.lower()
         return next((p for p in path.parent.iterdir() if p.name.lower() == lower), path)
 
-    def step(self, track: Track, steps: int) -> Track:
-        """Return the playable track the given number of steps away, wrapping around."""
-        index = self.playlist.index(track) + steps
-        return self.playlist[index % len(self.playlist)]
-
 
 class Jukebox(Thread):
     """Play random tracks from random CDs beneath the games directory."""
@@ -129,11 +123,7 @@ class Jukebox(Thread):
     def __init__(self) -> None:
         """Prepare to play CDs."""
         super().__init__(daemon=True)
-        self.cd: CD | None = None
-        self.current: Track | None = None
-        self.cued: Track | None = None
         self.channel: pg.mixer.Channel | None = None
-        self.paused = False
         self.stopped = Event()
         self.lock = Lock()
 
@@ -150,15 +140,11 @@ class Jukebox(Thread):
         return [cd for cd in cds if cd.playlist]
 
     def run(self) -> None:
-        """Keep playing the cued track, or else a random track from a random CD."""
+        """Keep playing random tracks from random CDs."""
         cds = self.cds()
         while cds:
-            with self.lock:
-                cd = self.cd
-                if self.cued is None or cd is None:
-                    cd = self.cd = random.choice(cds)  # noqa: S311
-                    self.cued = random.choice(cd.playlist)  # noqa: S311
-                track = self.cued
+            cd = random.choice(cds)  # noqa: S311
+            track = random.choice(cd.playlist)  # noqa: S311
             try:
                 samples = track.samples()
             except OSError:
@@ -166,17 +152,11 @@ class Jukebox(Thread):
             with self.lock, audio.opened() as mixer:
                 if self.stopped.is_set() or mixer is None:
                     return
-                if self.cued is not track:
-                    continue
-                self.cued = None
-                self.current = track
                 try:
                     channel = self.channel = pg.mixer.Sound(buffer=samples).play()
                 except pg.error:
                     return
                 channel.set_volume(self.volume)
-                if self.paused:
-                    channel.pause()
                 print(f"Now playing: {cd.title}, {track}")
             while channel.get_busy():
                 if self.stopped.wait(POLL_INTERVAL):
@@ -186,38 +166,6 @@ class Jukebox(Thread):
     def volume(self) -> float:
         """Return the volume of the music, which is silent when muted."""
         return 0.0 if options.muted else VOLUME
-
-    def skip(self, steps: int) -> None:
-        """Cue the track the given number of steps away on the current CD."""
-        with self.lock:
-            here = self.cued or self.current
-            if self.cd is None or here is None:
-                return
-            self.cued = self.cd.step(here, steps)
-            if self.channel is not None:
-                self.channel.stop()
-
-    def next(self) -> None:
-        """Skip to the next track."""
-        self.skip(1)
-
-    def previous(self) -> None:
-        """Go back to the previous track."""
-        self.skip(-1)
-
-    def pause(self) -> None:
-        """Pause the current track."""
-        with self.lock:
-            self.paused = True
-            if self.channel is not None:
-                self.channel.pause()
-
-    def resume(self) -> None:
-        """Resume the current track."""
-        with self.lock:
-            self.paused = False
-            if self.channel is not None:
-                self.channel.unpause()
 
     def stop(self) -> None:
         """Stop the music."""
