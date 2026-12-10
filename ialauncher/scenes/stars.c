@@ -1,6 +1,6 @@
 /* Starfield Simulation for MS-DOS.
 
-A simplified DOS version of starfield.py, running in 1024x768 with 256
+The MS-DOS version of starfield.py, running in 1024x768 with 256
 colors on a VESA video card, playing Beethoven's Moonlight Sonata in 3
 voices on the PC speaker.
 */
@@ -12,6 +12,7 @@ voices on the PC speaker.
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include "sonata.h"
 
 #define WIDTH 1024
 #define HEIGHT 768
@@ -35,7 +36,7 @@ voices on the PC speaker.
 #define DAC_WRITE 0x3C8
 #define DAC_DATA 0x3C9
 #define COLORS 256
-#define TEXT_COLOR (COLORS - 1) /* white */
+#define TEXT_COLOR (COLORS - 1)
 #define FONT_HEIGHT 16
 #define BIOS_TICKS MK_FP(0x40, 0x6C) /* 18.2 per second since midnight */
 #define COMMAND_TAIL MK_FP(_psp, 0x80)
@@ -47,38 +48,36 @@ voices on the PC speaker.
 #define PIT_CONTROL 0x43
 #define PIT_COUNTER 0x40
 #define PIT_SQUARE_WAVE 0x36
-#define PIT_DIVISOR 64 /* 1193182 Hz / 64 = 18643 Hz, as in sonata.awk */
+#define PIT_DIVISOR 64 /* 1193182 Hz / 64 = 18643 Hz */
 #define PIT_MILLISECOND 1193 /* 1193182 Hz / 1000 */
 #define PIT_SPEAKER 0x42
-#define PIT_SPEAKER_ONE_SHOT 0x90 /* channel 2, low byte only, mode 0 */
+#define PIT_SPEAKER_ONE_SHOT 0x90
 #define SPEAKER 0x61
-#define SPEAKER_BITS 0x03 /* timer gate and speaker data */
-#define PULSE_STEP ((PIT_DIVISOR - 4) / VOICES) /* shortest pulse is 1 */
-#define PULSE_REST (PIT_DIVISOR + 8) /* low all tick, like before playing */
+#define SPEAKER_BITS 0x03
+#define PULSE_STEP ((PIT_DIVISOR - 4) / VOICES)
+#define PULSE_REST (PIT_DIVISOR + 8)
 #define FULL_VOLUME 256
 #define FADE_IN 10000L /* milliseconds */
-#define LEAD_IN 2000 /* milliseconds of rest, while fading in to 20% */
+#define LEAD_IN 2000 /* milliseconds */
 #define VOICES 3
 #define SUBPIXEL_BITS 4
-#define SUBPIXELS (1 << SUBPIXEL_BITS) /* per pixel */
+#define SUBPIXELS (1 << SUBPIXEL_BITS)
 #define CLOCK 16 /* steps per millisecond */
-#define ZOOM 2 /* stars grow from 1 pixel at z = 1 to 1 + ZOOM at z = 1/2 */
+#define ZOOM 2
 #define NEAREST (unsigned)(ZOOM * (unsigned long)DEPTH / (ZOOM + HEIGHT - 1))
-
-#if VOICES != 3
-#error The timer interrupt is unrolled for 3 voices
-#endif
-
-#include "sonata.h"
-
+#define WAVES 16
+#define SMALLEST (HEIGHT * SUBPIXELS / 20)
+#define LARGEST (HEIGHT * SUBPIXELS / 2)
+#define CONTRAST 2
+#define PEAK 724 /* 128 * sqrt(2 * WAVES) */
+#define TURN 0xFFFFFFFFul /* 2^32 - 1 */
+#define REACH 256
 #define SONATA_LENGTH (sizeof sonata / sizeof *sonata)
 #define SONATA_END (LEAD_IN + SONATA_MS)
-
-/* Prevent "waves" of stars by filling up a the correct rate. */
 #define TRAVELLED_NUM (2ul * CLUSTER * CLUSTER)
 #define TRAVELLED_DEN ((CLUSTER + 1ul) * (2 * CLUSTER + 1))
 
-/* A star with a fixed x and y, in SUBPIXELS per pixel, and a moving z. */
+/* A star with a fixed x and y, and a moving z. */
 typedef struct {
     short x, y;
     unsigned short z;
@@ -86,7 +85,12 @@ typedef struct {
     unsigned char timed; /* arrives when the sonata ends */
 } Star;
 
-/* Where a star was drawn on a page, to erase it later. */
+/* A 3D sine wave. */
+typedef struct {
+    unsigned long x, y, z, phase;
+} Wave;
+
+/* A square. */
 typedef struct {
     short left, top, size;
 } Square;
@@ -110,6 +114,7 @@ typedef struct {
 } ModeInfo;
 
 static Star *stars;
+static Wave waves[WAVES];
 static unsigned count;
 static unsigned density = DENSITY;
 static unsigned warp = WARP;
@@ -119,10 +124,10 @@ static char line[128];
 static char *args[MAX_ARGS];
 static ModeInfo mode_info;
 static unsigned char __far *window;
-static unsigned short bank = 0xFFFF; /* in the window */
-static unsigned page; /* the one that's drawn on */
+static unsigned short bank = 0xFFFF;
+static unsigned page;
 static Square *squares[PAGES];
-static unsigned drawn[PAGES]; /* squares */
+static unsigned drawn[PAGES];
 static void (__interrupt __far *bios_timer)(void);
 static unsigned next_event, remaining;
 static unsigned long now;
@@ -131,8 +136,8 @@ static unsigned short bios_due, millisecond_due;
 static unsigned short phases[VOICES], speeds[VOICES], lasting[VOICES];
 static unsigned short interrupted_ss, interrupted_sp;
 static unsigned char timer_stack[TIMER_STACK];
-static const unsigned char __far *font; /* with /F */
-static unsigned long second; /* when counting frames started */
+static const unsigned char __far *font;
+static unsigned long second;
 static unsigned frames, rate;
 
 /* Return the machine status word, whose bit 0 is set in protected mode. */
@@ -468,13 +473,81 @@ static unsigned char random_color(void)
     return 1 + rand() % (COLORS - 2);
 }
 
-/* Return a new star at depth z = 1 */
+/* Pick a random direction, wavelength and phase for every wave. */
+static void make_plasma(void)
+{
+    Wave *w;
+    long dx, dy, dz, squared, length, across, along;
+    unsigned wavelength;
+
+    for (w = waves; w < waves + WAVES; w++) {
+        do {
+            dx = (rand() & (2 * REACH - 1)) - REACH;
+            dy = (rand() & (2 * REACH - 1)) - REACH;
+            dz = (rand() & (2 * REACH - 1)) - REACH;
+            squared = dx * dx + dy * dy + dz * dz;
+        } while (squared > (long)REACH * REACH
+                 || squared < (long)REACH * REACH / 16);
+        for (length = REACH / 4; (length + 1) * (length + 1) <= squared;) {
+            length++;
+        }
+        wavelength = SMALLEST + rand() % (LARGEST - SMALLEST + 1);
+        across = (long)(TURN / wavelength);
+        along = (long)(TURN / DEPTH * (HEIGHT * SUBPIXELS) / wavelength);
+        w->x = (unsigned long)(across * dx / length);
+        w->y = (unsigned long)(across * dy / length);
+        w->z = (unsigned long)(along * dz / length);
+        w->phase = (unsigned long)rand() << 17 ^ (unsigned long)rand() << 2
+                   ^ rand();
+    }
+}
+
+/* Move the plasma toward the viewer by a distance. */
+static void advance_plasma(unsigned distance)
+{
+    Wave *w;
+
+    for (w = waves; w < waves + WAVES; w++) w->phase += w->z * distance;
+}
+
+/* Return the mix of the waves at x and y in SUBPIXELS, from -128 to 128 per
+   wave, with parabolas for sines. */
+static int plasma(short x, short y)
+{
+    const Wave *w;
+    unsigned t, h;
+    int mix = 0, v;
+
+    for (w = waves; w < waves + WAVES; w++) {
+        t = (unsigned)((w->x * x + w->y * y + w->phase) >> 16);
+        h = t & 0x7FFF;
+        v = (int)((unsigned long)h * (0x8000u - h) >> 21);
+        mix += t & 0x8000 ? -v : v;
+    }
+    return mix;
+}
+
+/* Return whether to keep a star where the plasma has a mix, with probability
+   about exp(CONTRAST * (mix - PEAK) / 362), as 2 to the power of
+   CONTRAST * (mix - PEAK) / 256, interpolated linearly between powers. */
+static int kept(int mix)
+{
+    int bits = CONTRAST * (PEAK - mix);
+
+    if (bits <= 0) return 1;
+    if (bits >= 15 * 256) return 0;
+    return (unsigned)rand() < (0x8000u - 64 * (bits & 255)) >> (bits >> 8);
+}
+
+/* Return a new star at depth z = 1, more likely where the plasma glows. */
 static Star star(void)
 {
     Star s;
 
-    s.x = clustered(WIDTH / 2 * SUBPIXELS);
-    s.y = clustered(HEIGHT / 2 * SUBPIXELS);
+    do {
+        s.x = clustered(WIDTH / 2 * SUBPIXELS);
+        s.y = clustered(HEIGHT / 2 * SUBPIXELS);
+    } while (!kept(plasma(s.x, s.y)));
     s.z = DEPTH;
     s.color = random_color();
     s.timed = 0;
@@ -592,6 +665,7 @@ static int update(unsigned distance)
     memmove(stars, stars + first, kept * sizeof *stars);
 
     /* Replace stars that left and add more until field is full. */
+    advance_plasma(distance);
     n = arrivals(distance);
     if (gone < n) gone = n;
     if (gone > density - kept) gone = density - kept;
@@ -642,20 +716,27 @@ static int time_to_launch(unsigned long moment)
     return moment + journey >= SONATA_END * CLOCK;
 }
 
+/* Return the next key from the BIOS without asking DOS, or 0xFFFF. */
+unsigned short bios_key(void);
+#pragma aux bios_key = \
+    "mov ah, 1" \
+    "int 0x16" \
+    "mov ax, 0xFFFF" \
+    "jz none" \
+    "xor ah, ah" \
+    "int 0x16" \
+    "none:" \
+    value [ax] \
+    modify exact [ax];
+
 /* Handle Esc. */
 static int escape(void)
 {
     int pressed = 0;
+    unsigned short key;
 
-    while (kbhit()) {
-        switch (getch()) {
-        case 0: /* extended key, skip its scan code */
-            getch();
-            break;
-        case ESCAPE:
-            pressed = 1;
-            break;
-        }
+    while ((key = bios_key()) != 0xFFFF) {
+        if ((key & 0xFF) == ESCAPE) pressed = 1;
     }
     return pressed;
 }
@@ -908,6 +989,7 @@ int main(void)
         return 1;
     }
     srand(*(unsigned __far *)BIOS_TICKS); /* Seed from BIOS. */
+    make_plasma();
     boost();
     if (!set_vesa_mode()) {
         print("This needs a VESA video card with 1024x768 in 256 colors.\n");
