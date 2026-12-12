@@ -1,5 +1,6 @@
 """Starfield Simulation."""
 
+import bisect
 import math
 import random
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from ialauncher.cd import Jukebox
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import sharp_scale
+from ialauncher.utils import ASPECT_RATIO, sharp_scale
 
 from . import BLACK, Scene, hero
 
@@ -38,6 +39,7 @@ class Star:
     z: float
     game: Game
     size: int
+    width: int
     image: pg.Surface
 
 
@@ -53,6 +55,9 @@ class Starfield(Scene):
         self.games = gamelist.games
         self.step = options.warp * SPEED / (100 * FPS)
         self.distance = 0.0
+        self.frame = 0
+        self.collision = math.inf
+        self.collision_game: Game
         self.plasma = Plasma()
         # Chance per frame of adding a star in the exact center.
         self.chance = 1 / (options.mtbc * FPS) if options.mtbc else 0
@@ -66,9 +71,10 @@ class Starfield(Scene):
             star = self.star(random.uniform(0.33, 1))  # noqa: S311
             scale = 1 / star.z
             size = size_at(star.z)
-            left = width // 2 - size // 2 + star.x * scale
+            star_width = round(size * ASPECT_RATIO)
+            left = width // 2 - star_width // 2 + star.x * scale
             top = height // 2 - size // 2 + star.y * scale
-            if -size < left < width and -size < top < height:
+            if -star_width < left < width and -size < top < height:
                 self.stars.append(star)
         self.stars.sort(key=lambda star: star.z, reverse=True)
         self.jukebox.start()
@@ -82,10 +88,14 @@ class Starfield(Scene):
     @override
     def update(self) -> NextScene:
         """Fly through space."""
+        self.frame += 1
+        if self.frame >= self.collision:
+            gamelist.current_game = gamelist.games.index(self.collision_game)
+            return hero.Hero(screensaver=True)
+
         self.screen.fill(BLACK)
         width, height = self.screen.get_size()
         center_x, center_y = self.screen.get_rect().center
-        collision_z = depth_at(height)
 
         # Each star is a point in space, at a fixed x and y that put it
         # anywhere on the screen at depth z = 1, mostly near the center,
@@ -96,22 +106,21 @@ class Starfield(Scene):
         blits = []
         for star in self.stars:
             star.z = z = star.z - step
-            if z <= collision_z and star.x == star.y == 0:
-                # Collision!
-                gamelist.current_game = gamelist.games.index(star.game)
-                return hero.Hero(screensaver=True)
             if z < step / 2:
                 continue
             scale = 1 / z
             size = int(1 + ZOOM * (scale - 1))
-            left = center_x - size // 2 + star.x * scale
+            resized = size != star.size
+            star_width = round(size * ASPECT_RATIO) if resized else star.width
+            left = center_x - star_width // 2 + star.x * scale
             top = center_y - size // 2 + star.y * scale
-            if not (-size < left < width and -size < top < height):
+            if not (-star_width < left < width and -size < top < height):
                 continue
             stars.append(star)
-            if size != star.size:
+            if resized:
                 star.size = size
-                star.image = self.image(star.game, size)
+                star.width = star_width
+                star.image = self.image(star.game, star_width, size)
             blits.append((star.image, (left, top)))
         self.screen.fblits(blits)
 
@@ -119,7 +128,7 @@ class Starfield(Scene):
         self.stars = [self.star() for _ in range(options.density - len(stars))] + stars
 
         if random.random() < self.chance:  # noqa: S311
-            self.stars.insert(0, self.star(center=True))
+            self.add_center_star()
         return None
 
     @override
@@ -128,9 +137,20 @@ class Starfield(Scene):
         if event.type != pg.KEYDOWN:
             return None
         if event.key == pg.K_SPACE:
-            self.stars.insert(0, self.star(center=True))
+            self.add_center_star()
             return None
         return self.referrer if event.key == pg.K_ESCAPE else None
+
+    def add_center_star(self) -> None:
+        """Add a star in the exact center."""
+        collision_z = depth_at(self.screen.get_height())
+        frames = int((1 - collision_z) // self.step)
+        star = self.star(collision_z + frames * self.step, center=True)
+        bisect.insort(self.stars, star, key=lambda star: -star.z)
+        frame = self.frame + frames
+        if frame < self.collision:
+            self.collision = frame
+            self.collision_game = star.game
 
     def star(self, z: float = 1, *, center: bool = False) -> Star:
         """Return a new star at depth z, optionally in the exact center."""
@@ -148,17 +168,17 @@ class Starfield(Scene):
             glow = self.plasma(x / height, y / height, self.distance + z)
             if outside and random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
                 break
-        return Star(x, y, z, game, size=1, image=self.image(game, 1))
+        return Star(x, y, z, game, size=1, width=1, image=self.image(game, 1, 1))
 
-    def image(self, game: Game, size: int) -> pg.Surface:
-        """Return the game's title screen as a star of the given size."""
-        if size == 1 and game.color is not None:
+    def image(self, game: Game, width: int, height: int) -> pg.Surface:
+        """Return the game's title screen as a star of the given width and height."""
+        if width == height == 1 and game.color is not None:
             if (dot := self.dots.get(game)) is None:
                 dot = self.dots[game] = pg.Surface((1, 1))
                 dot.fill(game.color)
             return dot
-        thumbnail = game.get_titlescreen((size, size)) or pg.Surface((1, 1))
-        return sharp_scale(thumbnail, (size, size))
+        thumbnail = game.get_titlescreen((width, height)) or pg.Surface((1, 1))
+        return sharp_scale(thumbnail, (width, height))
 
     @override
     def get_events(self) -> list[pg.event.Event]:
