@@ -1,8 +1,11 @@
 """Starfield and Stars: the screensaver."""
 
+from unittest import mock
+
 import pygame as pg
 
 from ialauncher.scenes import BLACK
+from ialauncher.scenes import starfield as starfield_module
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import Hero
 from ialauncher.scenes.starfield import Starfield
@@ -33,6 +36,16 @@ class TestStarfield(HeadlessTestCase):
         self.assertEqual(
             sum(star.x == star.y == 0 for star in starfield.stars), centered + 1
         )
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_low_framerate(self) -> Script:
+        """The center star collides even when a step skips its collision depth."""
+        with mock.patch.object(starfield_module, "FPS", 6):
+            scene = yield Starfield(Hero())
+            scene = yield key(pg.K_SPACE)
+            while isinstance(scene, Starfield):
+                scene = yield None
+        self.assertIsInstance(scene, Hero)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
 

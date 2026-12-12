@@ -17,7 +17,7 @@ from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
 from ialauncher.scenes.install import Install
 from ialauncher.scenes.loading import Loading
-from ialauncher.scenes.starfield import Starfield
+from ialauncher.scenes.starfield import Starfield, depth_at
 from ialauncher.scenes.stars import Stars
 
 from .support import Events, HeadlessTestCase, Script, click, key
@@ -26,8 +26,15 @@ from .support import Events, HeadlessTestCase, Script, click, key
 def collide(starfield: Starfield) -> Events:
     """Add a star that collides with the screen right away."""
     star = starfield.star(center=True)
-    star.game, star.z = gamelist.games[1], 0
+    star.game, star.z = gamelist.games[1], depth_at(starfield.screen.get_height())
     starfield.stars.append(star)
+    return None
+
+
+def steer(starfield: Starfield) -> Events:
+    """Add a star that collides right away, slightly off center as if steered."""
+    collide(starfield)
+    starfield.stars[-1].x = 1
     return None
 
 
@@ -256,6 +263,10 @@ class TestScreensaver(HeadlessTestCase):
     def test_collision(self) -> Script:
         """Starfield > collision > Hero."""
         yield from self.expect(Starfield(Hero()), collide)
+
+    def test_steer(self) -> Script:
+        """Starfield > steer > Fadein > Hero."""
+        yield from self.expect(Starfield(Hero()), steer)
 
     def test_escape_to_hero(self) -> Script:
         """Starfield > escape > Hero."""

@@ -1,4 +1,4 @@
-"""Fade to black."""
+"""Fade to a color, black by default."""
 
 from abc import abstractmethod
 from typing import override
@@ -18,10 +18,11 @@ class Fade(Scene):
 
     picture: pg.Surface
 
-    def __init__(self, then: Scene) -> None:
-        """Prepare to fade, and continue with the next scene."""
+    def __init__(self, then: Scene, *, color: tuple[int, int, int] = BLACK) -> None:
+        """Prepare to fade from or to color, and continue with the next scene."""
         super().__init__()
         self.then = then
+        self.color = color
         self.frame = 0
 
     @abstractmethod
@@ -32,9 +33,13 @@ class Fade(Scene):
     def update(self) -> NextScene:
         """Draw the picture at the next level, and continue after the last."""
         self.frame += 1
-        value = round(255 * self.level(self.frame) / LEVELS)
+        level = self.level(self.frame)
+        value = round(255 * level / LEVELS)
         self.screen.blit(self.picture, (0, 0))
         self.screen.fill((value, value, value), special_flags=pg.BLEND_MULT)
+        if self.color != BLACK:
+            tint = [round(c * (LEVELS - level) / LEVELS) for c in self.color]
+            self.screen.fill(tint, special_flags=pg.BLEND_ADD)
         return self.then if self.frame >= FRAMES else None
 
     @override
@@ -44,7 +49,7 @@ class Fade(Scene):
 
 
 class Fadeout(Fade):
-    """Fade the last frame to black."""
+    """Fade the last frame to the color."""
 
     @override
     def start(self) -> NextScene:
@@ -54,12 +59,12 @@ class Fadeout(Fade):
 
     @override
     def level(self, frame: int) -> int:
-        """Darken from the brightest level to black."""
+        """Go from the brightest level to the color."""
         return LEVELS - LEVELS * frame // FRAMES
 
 
 class Fadein(Fade):
-    """Fade the first frame of the next scene in from black."""
+    """Fade the first frame of the next scene in from the color."""
 
     @override
     def start(self) -> NextScene:
@@ -72,5 +77,5 @@ class Fadein(Fade):
 
     @override
     def level(self, frame: int) -> int:
-        """Brighten from black to the brightest level."""
+        """Go from the color to the brightest level."""
         return LEVELS * frame // FRAMES

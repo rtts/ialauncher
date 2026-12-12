@@ -15,7 +15,8 @@ from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.utils import ASPECT_RATIO, sharp_scale
 
-from . import BLACK, Scene, hero
+from . import BLACK, WHITE, Scene, hero
+from .fade import Fadein
 
 if TYPE_CHECKING:
     from .browse import Browse
@@ -28,6 +29,9 @@ WAVES = 16
 SMALLEST = 0.05
 LARGEST = 0.5
 CONTRAST = 2
+RAMP_UP = 3
+RAMP_DOWN = 1
+RATE = 300
 
 
 @dataclass(slots=True)
@@ -55,13 +59,12 @@ class Starfield(Scene):
         self.games = gamelist.games
         self.step = options.warp * SPEED / (100 * FPS)
         self.distance = 0.0
-        self.frame = 0
-        self.collision = math.inf
-        self.collision_game: Game
         self.plasma = Plasma()
         # Chance per frame of adding a star in the exact center.
         self.chance = 1 / (options.mtbc * FPS) if options.mtbc else 0
         self.jukebox = Jukebox()
+        self.then: NextScene = None
+        self.turn_x = self.turn_y = 0.0
 
     @override
     def start(self) -> NextScene:
@@ -87,12 +90,10 @@ class Starfield(Scene):
 
     @override
     def update(self) -> NextScene:
-        """Fly through space."""
-        self.frame += 1
-        if self.frame >= self.collision:
-            gamelist.current_game = gamelist.games.index(self.collision_game)
-            return hero.Hero(screensaver=True)
-
+        """Fly through space, or continue after the frame of a collision."""
+        if self.then:
+            self.unchanged = True
+            return self.then
         self.screen.fill(BLACK)
         width, height = self.screen.get_size()
         center_x, center_y = self.screen.get_rect().center
@@ -102,10 +103,15 @@ class Starfield(Scene):
         # and moves toward the viewer at z = 0 by the same distance every
         # frame. Dividing x and y by z projects it onto the screen.
         step = self.step
+        collision_z = depth_at(height) + step / 2
+        self.steer()
+        hit = None
         stars = []
         blits = []
         for star in self.stars:
             star.z = z = star.z - step
+            if z < collision_z and covers_center(star.x, star.y, max(z, step / 2)):
+                hit = star
             if z < step / 2:
                 continue
             scale = 1 / z
@@ -122,6 +128,8 @@ class Starfield(Scene):
                 star.width = star_width
                 star.image = self.image(star.game, star_width, size)
             blits.append((star.image, (left, top)))
+        if hit:
+            blits = self.collide(hit, stars, blits)
         self.screen.fblits(blits)
 
         self.distance += self.step
@@ -141,16 +149,46 @@ class Starfield(Scene):
             return None
         return self.referrer if event.key == pg.K_ESCAPE else None
 
+    def steer(self) -> None:
+        """Turn the stars with the arrow keys, ramping up and down linearly."""
+        keys = pg.key.get_pressed()
+        self.turn_x = ramp(self.turn_x, keys[pg.K_LEFT] - keys[pg.K_RIGHT])
+        self.turn_y = ramp(self.turn_y, keys[pg.K_DOWN] - keys[pg.K_UP])
+        width = self.screen.get_width()
+        dx = width / RATE * self.turn_x
+        dy = width / RATE * self.turn_y
+        if dx or dy:
+            for star in self.stars:
+                star.x += dx * star.z
+                star.y += dy * star.z
+
+    def collide(
+        self,
+        hit: Star,
+        stars: list[Star],
+        blits: list[tuple[pg.Surface, tuple[float, float]]],
+    ) -> list[tuple[pg.Surface, tuple[float, float]]]:
+        """Draw the star that hit at the size of the collision, and continue after."""
+        gamelist.current_game = gamelist.games.index(hit.game)
+        then = hero.Hero(screensaver=True)
+        self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
+        center_x, center_y = self.screen.get_rect().center
+        height = self.screen.get_height()
+        width = round(height * ASPECT_RATIO)
+        scale = 1 / depth_at(height)
+        left = center_x - width // 2 + hit.x * scale
+        top = center_y - height // 2 + hit.y * scale
+        blits = [
+            blit for blit, star in zip(blits, stars, strict=True) if star is not hit
+        ]
+        return [*blits, (self.image(hit.game, width, height), (left, top))]
+
     def add_center_star(self) -> None:
         """Add a star in the exact center."""
         collision_z = depth_at(self.screen.get_height())
         frames = int((1 - collision_z) // self.step)
         star = self.star(collision_z + frames * self.step, center=True)
         bisect.insort(self.stars, star, key=lambda star: -star.z)
-        frame = self.frame + frames
-        if frame < self.collision:
-            self.collision = frame
-            self.collision_game = star.game
 
     def star(self, z: float = 1, *, center: bool = False) -> Star:
         """Return a new star at depth z, optionally in the exact center."""
@@ -164,7 +202,7 @@ class Starfield(Scene):
         while not center:
             x = spread(width / 2)
             y = spread(height / 2)
-            outside = abs(x) >= ZOOM / 2 or abs(y) >= ZOOM / 2
+            outside = abs(x) >= ZOOM * ASPECT_RATIO / 2 or abs(y) >= ZOOM / 2
             glow = self.plasma(x / height, y / height, self.distance + z)
             if outside and random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
                 break
@@ -210,6 +248,23 @@ def spread(half: float) -> float:
     """Return a random offset from -half to half, peaked at 0 by SHAPE."""
     distance = half * (1 - random.random() ** (1 / (SHAPE + 1)))  # noqa: S311
     return random.choice((distance, -distance))  # noqa: S311
+
+
+def ramp(turn: float, target: int) -> float:
+    """Return the turn one frame closer to the target, slower up than down."""
+    step = 1 / (RAMP_UP if target and target * turn >= 0 else RAMP_DOWN) / FPS
+    return turn + max(-step, min(step, target - turn))
+
+
+def covers_center(x: float, y: float, z: float) -> bool:
+    """Return whether a star at x, y and depth z covers the center of the screen."""
+    scale = 1 / z
+    size = int(1 + ZOOM * (scale - 1))
+    width = round(size * ASPECT_RATIO)
+    return (
+        width // 2 - width < x * scale <= width // 2
+        and size // 2 - size < y * scale <= size // 2
+    )
 
 
 def size_at(z: float) -> int:

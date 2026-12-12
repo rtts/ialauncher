@@ -37,6 +37,7 @@ Scene transitions:
 - Edit > escape > Hero
 - Edit > METADATA > Edit
 - Starfield > collision > Hero
+- Starfield > steer > Fadein > Hero
 - Starfield > escape > Hero
 - Starfield > escape > Grid
 - Stars > exit > Hero
