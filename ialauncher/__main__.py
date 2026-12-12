@@ -203,7 +203,7 @@ def set_options(args: argparse.Namespace) -> None:  # noqa: C901
     if args.idle is not None:
         options.idle = args.idle
     if args.warp is not None:
-        options.warp = max(1, args.warp)
+        options.warp = max(0, args.warp)
     if args.density is not None:
         options.density = max(0, args.density)
     if args.mtbc is not None:

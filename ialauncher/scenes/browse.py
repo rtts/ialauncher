@@ -210,7 +210,7 @@ class Browse(Scene):
         if event.key == pg.K_ESCAPE:
             return self.escape()
         if event.key == pg.K_DELETE:
-            return self.screensaver()
+            return self.screensaver() if gamelist.games else None
         typing = self.typing
         new_query = self.typeable(event) and event.key not in COMMAND_KEYS
         if new_query and gamelist.query and not typing:

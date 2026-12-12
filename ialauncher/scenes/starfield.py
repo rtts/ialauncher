@@ -31,7 +31,10 @@ LARGEST = 0.5
 CONTRAST = 2
 RAMP_UP = 3
 RAMP_DOWN = 1
+SETTLED = 0.001
 RATE = 300
+THROTTLE = 2
+CRAWL = 0.1
 
 
 @dataclass(slots=True)
@@ -105,6 +108,7 @@ class Starfield(Scene):
         step = self.step
         collision_z = depth_at(height) + step / 2
         self.steer()
+        self.accelerate()
         hit = None
         stars = []
         blits = []
@@ -150,7 +154,7 @@ class Starfield(Scene):
         return self.referrer if event.key == pg.K_ESCAPE else None
 
     def steer(self) -> None:
-        """Turn the stars with the arrow keys, ramping up and down linearly."""
+        """Turn the stars with the arrow keys, easing up and down exponentially."""
         keys = pg.key.get_pressed()
         self.turn_x = ramp(self.turn_x, keys[pg.K_LEFT] - keys[pg.K_RIGHT])
         self.turn_y = ramp(self.turn_y, keys[pg.K_DOWN] - keys[pg.K_UP])
@@ -161,6 +165,14 @@ class Starfield(Scene):
             for star in self.stars:
                 star.x += dx * star.z
                 star.y += dy * star.z
+
+    def accelerate(self) -> None:
+        """Multiply the warp plus CRAWL with A and Z."""
+        keys = pg.key.get_pressed()
+        if throttle := keys[pg.K_a] - keys[pg.K_z]:
+            factor = math.exp(THROTTLE * throttle / FPS)
+            options.warp = max(0, (options.warp + CRAWL) * factor - CRAWL)
+            self.step = options.warp * SPEED / (100 * FPS)
 
     def collide(
         self,
@@ -186,8 +198,9 @@ class Starfield(Scene):
     def add_center_star(self) -> None:
         """Add a star in the exact center."""
         collision_z = depth_at(self.screen.get_height())
-        frames = int((1 - collision_z) // self.step)
-        star = self.star(collision_z + frames * self.step, center=True)
+        frames = int((1 - collision_z) // self.step) if self.step else 0
+        z = collision_z + frames * self.step if self.step else 1
+        star = self.star(z, center=True)
         bisect.insort(self.stars, star, key=lambda star: -star.z)
 
     def star(self, z: float = 1, *, center: bool = False) -> Star:
@@ -250,8 +263,9 @@ def spread(half: float) -> float:
 
 def ramp(turn: float, target: int) -> float:
     """Return the turn one frame closer to the target, slower up than down."""
-    step = 1 / (RAMP_UP if target and target * turn >= 0 else RAMP_DOWN) / FPS
-    return turn + max(-step, min(step, target - turn))
+    tau = RAMP_UP if target and target * turn >= 0 else RAMP_DOWN
+    turn += (target - turn) * (1 - math.exp(-1 / (tau * FPS)))
+    return target if abs(target - turn) < SETTLED else turn
 
 
 def covers_center(x: float, y: float, z: float) -> bool:

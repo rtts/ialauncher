@@ -52,11 +52,12 @@ class TestBrowse(HeadlessTestCase):
         self.assertIsNone((yield key(pg.K_ESCAPE)))
 
     def test_no_match(self) -> Script:
-        """A filter that matches no game shows no games."""
+        """A filter that matches no game shows no games, and Delete does nothing."""
         yield Hero()
         yield text("PRINCEq")
         self.assertEqual(shown(), set())
         self.assertIsNone(current())
+        self.assertIsInstance((yield key(pg.K_DELETE)), Hero)
         yield key(pg.K_BACKSPACE)
         self.assertEqual(shown(), LIBRARY)
         self.assertIsNone((yield key(pg.K_ESCAPE)))
