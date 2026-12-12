@@ -440,7 +440,7 @@ class HeadlessTestCase(unittest.TestCase):
         for name in find_games(GAMES_DIR):
             gamelist.add(GAMES_DIR / name)
         gamelist.sort()
-        gamelist.random_game()
+        gamelist.select_game(gamelist.random_game())
 
     def game(self, state: str | None = None) -> Game:
         """Return the first game, with its files in the given state, if any."""

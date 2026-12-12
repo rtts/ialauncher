@@ -27,16 +27,15 @@ class TestGamelist(unittest.TestCase):
             game("C", autoplay=0),
         ]
         for _ in range(20):
-            gamelist.random_game()
-            self.assertEqual(gamelist.current_game, 1)
+            self.assertEqual(gamelist.random_game(), gamelist.games[1])
 
     def test_no_random_game(self) -> None:
-        """Without games that autoplay, the current game stays."""
+        """Without games that autoplay, no game is picked and the current game stays."""
         gamelist = Gamelist()
         gamelist.all_games[:] = [
             game("A", autoplay=0),
             game("B", autoplay=0),
         ]
         gamelist.current_game = 1
-        gamelist.random_game()
+        gamelist.select_game(gamelist.random_game())
         self.assertEqual(gamelist.current_game, 1)

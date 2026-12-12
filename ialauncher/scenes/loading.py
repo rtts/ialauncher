@@ -132,7 +132,7 @@ class Loading(TitleScreen):
             )
             return False
         gamelist.sort()
-        gamelist.random_game()
+        gamelist.select_game(gamelist.random_game())
         gamelist.load_titlescreens()
         gamelist.watch()
         return Dissolve(Hero(slideshow=True))

@@ -87,7 +87,7 @@ class Hero(Browse):
             self.after_screensaver = False
             then = self.screensaver()
         else:
-            gamelist.random_game()
+            gamelist.select_game(gamelist.random_game())
             if not autoplay:
                 return Dissolve(self)
             then = CRTon(self)
@@ -106,7 +106,7 @@ class Hero(Browse):
         if not super().intercept(event):
             return False
         self.clear_filter()
-        gamelist.random_game()
+        gamelist.select_game(gamelist.random_game())
         self.set_slideshow(enabled=True)
         return True
 

@@ -312,7 +312,7 @@ class Grid(Browse):
     def navigate(self, event: pg.event.Event) -> NextScene:
         """Zoom, scroll, or jump to a random game in Hero, depending on the key."""
         if event.key == pg.K_SPACE:
-            gamelist.random_game()
+            gamelist.select_game(gamelist.random_game())
             return hero.Hero(slideshow=True)
         if event.key in GRID_LARGER:
             return self.zoom(self.cols + 1)

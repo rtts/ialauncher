@@ -50,5 +50,5 @@ class Stars(Blackout):
         super().update()
         if self.dosbox.poll() is None:
             return None
-        gamelist.random_game()
+        gamelist.select_game(gamelist.random_game())
         return hero.Hero()

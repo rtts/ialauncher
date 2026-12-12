@@ -167,7 +167,12 @@ class Gamelist:
         if self.games:
             self.current_game = (self.current_game - 1) % len(self.games)
 
-    def random_game(self, *, balanced: bool = True) -> None:
+    def select_game(self, game: Game | None) -> None:
+        """Make the game the current game, if any."""
+        if game:
+            self.current_game = self.games.index(game)
+
+    def random_game(self, *, balanced: bool = True) -> Game | None:
         """Pick random game using golden ratio rotation.
 
         Picking games at random gets the distribution right in the
@@ -206,14 +211,14 @@ class Gamelist:
         """
         games = [game for game in self.games if game.autoplay > 0]
         if not games:
-            return
+            return None
         games.sort(key=lambda game: hash((self.seed, game.identifier)))
         weights = [1 / game.autoplay if balanced else game.autoplay for game in games]
         pointer = (self.pointers[balanced] + GOLDEN_STEP) % 1
         self.pointers[balanced] = pointer
         ends = list(itertools.accumulate(weights))
         index = bisect.bisect(ends, pointer * ends[-1])
-        self.current_game = self.games.index(games[min(index, len(games) - 1)])
+        return games[min(index, len(games) - 1)]
 
 
 class GameLoader(Thread):

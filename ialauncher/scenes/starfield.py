@@ -169,7 +169,7 @@ class Starfield(Scene):
         blits: list[tuple[pg.Surface, tuple[float, float]]],
     ) -> list[tuple[pg.Surface, tuple[float, float]]]:
         """Draw the star that hit at the size of the collision, and continue after."""
-        gamelist.current_game = gamelist.games.index(hit.game)
+        gamelist.select_game(hit.game)
         then = hero.Hero(screensaver=True)
         self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
         center_x, center_y = self.screen.get_rect().center
@@ -193,10 +193,8 @@ class Starfield(Scene):
     def star(self, z: float = 1, *, center: bool = False) -> Star:
         """Return a new star at depth z, optionally in the exact center."""
         width, height = self.screen.get_size()
-        if center:
-            gamelist.random_game(balanced=False)
-        game = gamelist.get_current_game() if center else None
-        if not (game and game.autoplay):
+        game = gamelist.random_game(balanced=False) if center else None
+        if game is None:
             game = random.choice(self.games)  # noqa: S311
         x = y = 0.0
         while not center:
