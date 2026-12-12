@@ -26,7 +26,8 @@ from .support import Events, HeadlessTestCase, Script, click, key
 def collide(starfield: Starfield) -> Events:
     """Add a star that collides with the screen right away."""
     star = starfield.star(center=True)
-    star.game, star.z = gamelist.games[1], depth_at(starfield.screen.get_height())
+    star.game = gamelist.games[1]
+    star.z = depth_at(starfield.screen.get_height(), starfield.zoom)
     starfield.stars.append(star)
     return None
 
@@ -34,7 +35,7 @@ def collide(starfield: Starfield) -> Events:
 def steer(starfield: Starfield) -> Events:
     """Add a star that collides right away, slightly off center as if steered."""
     collide(starfield)
-    starfield.stars[-1].x = 1
+    starfield.stars[-1].x = 0.1
     return None
 
 
