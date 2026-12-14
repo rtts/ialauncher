@@ -19,7 +19,8 @@ GAMES_LOADED = pg.event.custom_type()
 LOADING_FAILED = pg.event.custom_type()
 BATCH_SIZE = 30
 GOLDEN_STEP = (math.sqrt(5) - 1) / 2
-UNBALANCED_CAP = 300
+FLOOR = 30
+CEILING = 300
 
 
 class Gamelist:
@@ -207,15 +208,15 @@ class Gamelist:
         games come up more often, but since each pick of a game lasts
         T seconds, the expected screen time is proportional to 1/T * T
         = 1, so in the long run every game gets the same share of
-        screen time. When it's false, a game's weight is simply T, but
-        capped at UNBALANCED_CAP. This is reserved for Starfield.
+        screen time. When it's false, the weights are reversed: long
+        games come up more often. This is reserved for Starfield.
         """
         games = [game for game in self.games if game.autoplay > 0]
         if not games:
             return None
         games.sort(key=lambda game: hash((self.seed, game.identifier)))
         weights = [
-            1 / game.autoplay if balanced else min(game.autoplay, UNBALANCED_CAP)
+            1 / max(game.autoplay, FLOOR) if balanced else min(game.autoplay, CEILING)
             for game in games
         ]
         pointer = (self.pointers[balanced] + GOLDEN_STEP) % 1
