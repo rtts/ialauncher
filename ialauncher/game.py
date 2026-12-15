@@ -154,7 +154,7 @@ class Game:
         The frontend allows starting the game in the second mode by pressing
         Alt-Enter.
 
-        Raises EmulatorError if DOSBox (or ScummVM) isn't installed.
+        Raise EmulatorError if DOSBox (or ScummVM) isn't installed.
         """
         if self.engine == "scummvm":
             return self.start_scummvm(autorun=autorun)
@@ -193,9 +193,6 @@ class Game:
 
         else:
             autorun = False
-
-        if autorun:
-            dosbox_args.append("-exit")
 
         # Hand the game over to the DOSBox thread
         command = [*dosbox, *dosbox_args]
