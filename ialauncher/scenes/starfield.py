@@ -36,6 +36,8 @@ SETTLED = 0.001
 RATE = 300
 THROTTLE = 2
 CRAWL = 0.1
+AXIAL_DENSITY = 1e-6
+AXIAL_WIDTH = 3
 
 
 @dataclass(slots=True)
@@ -60,6 +62,7 @@ class Starfield(Scene):
         self.referrer = referrer
         self.stars: list[Star] = []
         self.dots: dict[Game, pg.Surface] = {}
+        self.blank = pg.Surface((1, 1))
         self.games = gamelist.games
         self.distance = 0.0
         self.plasma = Plasma()
@@ -82,6 +85,10 @@ class Starfield(Scene):
             top = height // 2 - size // 2 + star.y * scale
             if -star_width < left < width and -size < top < height:
                 self.stars.append(star)
+        if self.step:
+            expected = AXIAL_DENSITY * options.density * 0.95 / self.step
+            for _ in range(int(expected + random.random())):  # noqa: S311
+                self.stars.append(self.star(random.uniform(0.33, 1), axial=True))  # noqa: S311
         self.stars.sort(key=lambda star: star.z, reverse=True)
         self.jukebox.start()
         return None
@@ -118,6 +125,7 @@ class Starfield(Scene):
             star.z = z = star.z - step
             if z < collision_z and covers_center(star.x, star.y, max(z, half), zoom):
                 hit = star
+                continue
             if z < half:
                 continue
             scale = 1 / z
@@ -133,17 +141,28 @@ class Starfield(Scene):
                 star.size = size
                 star.width = star_width
                 star.image = self.image(star.game, star_width, size)
-            blits.append((star.image, (left, top)))
+            if star.image is self.blank:
+                continue
+            blits.append(
+                self.close(star, left, top)
+                if size > height
+                else (star.image, (left, top))
+            )
         if hit:
-            blits = self.collide(hit, stars, blits)
+            blits.append(self.collide(hit))
         self.screen.fblits(blits)
 
         self.distance += step
-        self.stars = [self.star() for _ in range(options.density - len(stars))] + stars
+        self.replenish(stars)
+        return None
 
+    def replenish(self, stars: list[Star]) -> None:
+        """Replace the stars that left, and now and then add an axial or center star."""
+        self.stars = [self.star() for _ in range(options.density - len(stars))] + stars
+        if random.random() < AXIAL_DENSITY * options.density:  # noqa: S311
+            self.stars.insert(0, self.star(axial=True))
         if random.random() < self.chance:  # noqa: S311
             self.add_center_star()
-        return None
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
@@ -185,13 +204,8 @@ class Starfield(Scene):
         """Return ZOOM scaled from HEIGHT to the height of the screen."""
         return ZOOM * self.screen.get_height() / HEIGHT
 
-    def collide(
-        self,
-        hit: Star,
-        stars: list[Star],
-        blits: list[tuple[pg.Surface, tuple[float, float]]],
-    ) -> list[tuple[pg.Surface, tuple[float, float]]]:
-        """Draw the star that hit at the size of the collision, and continue after."""
+    def collide(self, hit: Star) -> tuple[pg.Surface, tuple[float, float]]:
+        """Return the star that hit at the size of the collision, and continue after."""
         gamelist.select_game(hit.game)
         then = hero.Hero(screensaver=True)
         self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
@@ -201,10 +215,7 @@ class Starfield(Scene):
         scale = 1 / depth_at(height, self.zoom)
         left = center_x - width // 2 + hit.x * scale
         top = center_y - height // 2 + hit.y * scale
-        blits = [
-            blit for blit, star in zip(blits, stars, strict=True) if star is not hit
-        ]
-        return [*blits, (self.image(hit.game, width, height), (left, top))]
+        return self.image(hit.game, width, height), (left, top)
 
     def add_center_star(self) -> None:
         """Add a star in the exact center."""
@@ -214,32 +225,65 @@ class Starfield(Scene):
         star = self.star(z, center=True)
         bisect.insort(self.stars, star, key=lambda star: -star.z)
 
-    def star(self, z: float = 1, *, center: bool = False) -> Star:
-        """Return a new star at depth z, optionally in the exact center."""
+    def star(self, z: float = 1, *, center: bool = False, axial: bool = False) -> Star:
+        """Return a new star at depth z, optionally in or near the exact center."""
         width, height = self.screen.get_size()
-        zoom = self.zoom
+        half_x = self.zoom * ASPECT_RATIO / 2
+        half_y = self.zoom / 2
+        reach = AXIAL_WIDTH * height / HEIGHT
         game = gamelist.random_game(balanced=False) if center else None
         if game is None:
             game = random.choice(self.games)  # noqa: S311
         x = y = 0.0
         while not center:
-            x = spread(width / 2)
-            y = spread(height / 2)
-            outside = abs(x) >= zoom * ASPECT_RATIO / 2 or abs(y) >= zoom / 2
+            if axial:
+                x = random.uniform(-half_x - reach, half_x + reach)  # noqa: S311
+                y = random.uniform(-half_y - reach, half_y + reach)  # noqa: S311
+            else:
+                x = spread(width / 2)
+                y = spread(height / 2)
+            if abs(x) < half_x and abs(y) < half_y:
+                continue
+            if axial:
+                break
             glow = self.plasma(x / height, y / height, self.distance + z)
-            if outside and random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
+            if random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
                 break
         return Star(x, y, z, game, size=1, width=1, image=self.image(game, 1, 1))
 
     def image(self, game: Game, width: int, height: int) -> pg.Surface:
-        """Return the game's title screen as a star of the given width and height."""
+        """Return the game's title screen as a star of the given width and height.
+
+        Stars larger than the screen are left unscaled, for close() to scale.
+        """
         if width == height == 1 and game.color is not None:
             if (dot := self.dots.get(game)) is None:
                 dot = self.dots[game] = pg.Surface((1, 1))
                 dot.fill(game.color)
             return dot
-        thumbnail = game.get_titlescreen((width, height)) or pg.Surface((1, 1))
+        thumbnail = game.get_titlescreen((width, height))
+        if thumbnail is None:
+            return self.blank
+        if height > self.screen.get_height():
+            return thumbnail
         return sharp_scale(thumbnail, (width, height))
+
+    def close(
+        self, star: Star, left: float, top: float
+    ) -> tuple[pg.Surface, tuple[float, float]]:
+        """Return a star larger than the screen, scaling up only the part in view."""
+        width, height, image = star.width, star.size, star.image
+        image_width, image_height = image.get_size()
+        screen_width, screen_height = self.screen.get_size()
+        pixel_width, pixel_height = width / image_width, height / image_height
+        x0 = max(0, math.floor(-left / pixel_width))
+        x1 = min(image_width, math.ceil((screen_width - left) / pixel_width))
+        y0 = max(0, math.floor(-top / pixel_height))
+        y1 = min(image_height, math.ceil((screen_height - top) / pixel_height))
+        part = image.subsurface((x0, y0, x1 - x0, y1 - y0))
+        size = round((x1 - x0) * pixel_width), round((y1 - y0) * pixel_height)
+        position = left + x0 * pixel_width, top + y0 * pixel_height
+        return sharp_scale(part, size), position
 
     @override
     def get_events(self) -> list[pg.event.Event]:
