@@ -14,11 +14,8 @@ from ialauncher.utils import TEXT_MODE
 
 from . import BLACK, LIGHT_GRAY
 from .browse import IDLE
-from .crt import CRToff, CRTon
-from .download import Download
 from .hero import Hero
-from .play import Autoplay, Play
-from .unzip import Unzip
+from .play import Autoplay
 
 CORES = {
     "simple": {
@@ -102,12 +99,6 @@ class Edit(Hero):
         values = CORES.get(game.dosbox_settings["core"], {}).get(key, [])
         if len(values) > 1:
             game.set_dosbox_setting(key, next_value(game.dosbox_settings[key], values))
-
-    @override
-    def launch(self, game: Game, *, autorun: bool) -> NextScene:
-        """Return to Edit when the game exits."""
-        play = Play(game, CRTon(self), autorun=autorun)
-        return CRToff(Download(game, Unzip(game, play)))
 
     @override
     def escape(self) -> NextScene:

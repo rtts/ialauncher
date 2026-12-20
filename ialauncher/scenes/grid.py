@@ -33,7 +33,7 @@ from . import (
 )
 from .browse import Browse
 from .download import Download
-from .play import Autoplay
+from .play import Autoplay, Play
 from .stars import Stars
 from .unzip import Unzip
 
@@ -116,9 +116,13 @@ class Grid(Browse):
             return None
         if game.is_running() or not find_emulator(game):
             return None
-        autoplay = Autoplay(game, self, wait=False)
-        unzip = Unzip(game, autoplay, quiet=True)
-        return Download(game, unzip, autoplay=True, aborted=self)
+        return self.download_and_autoplay(game, self, aborted=self, wait=False)
+
+    @override
+    def launch(self, game: Game, *, autorun: bool) -> NextScene:
+        """Get the game ready if needed, and play it alongside the grid."""
+        play = Play(game, self, autorun=autorun, wait=False)
+        return Download(game, Unzip(game, play))
 
     @override
     def intercept(self, event: pg.event.Event) -> bool:

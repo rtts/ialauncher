@@ -170,7 +170,7 @@ class TestHero(HeadlessTestCase):
     def test_slideshow_without_autoplay(self) -> Script:
         """Hero > ADVANCE > Dissolve > Hero."""
         options.autoplay = False
-        yield from self.expect(Hero(slideshow=True), pg.event.Event(ADVANCE))
+        yield from self.expect(Hero(), pg.event.Event(ADVANCE))
 
     def test_space_not_autoplayable(self) -> Script:
         """Hero > space > Dissolve > Hero."""
@@ -184,12 +184,12 @@ class TestHero(HeadlessTestCase):
         options.autoplay = True
         self.game().autoplay = 0
         gamelist.current_game = 0
-        yield from self.expect(Hero(slideshow=True), pg.event.Event(ADVANCE))
+        yield from self.expect(Hero(), pg.event.Event(ADVANCE))
 
     def test_slideshow(self) -> Script:
         """Hero > ADVANCE > CRToff > Download > Unzip > Autoplay > CRTon > Hero."""
         self.qualify(gamelist.get_current_game())
-        yield from self.expect(Hero(slideshow=True), pg.event.Event(ADVANCE))
+        yield from self.expect(Hero(), pg.event.Event(ADVANCE))
 
     def test_after_screensaver(self) -> Script:
         """Hero > CRToff > Download > Unzip > Autoplay > Starfield."""

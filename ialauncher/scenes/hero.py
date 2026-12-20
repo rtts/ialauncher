@@ -38,10 +38,9 @@ class Hero(Browse):
     With the slideshow enabled, do the same without the screensaver.
     """
 
-    def __init__(self, *, slideshow: bool = False, screensaver: bool = False) -> None:
+    def __init__(self, *, screensaver: bool = False) -> None:
         """Initialize."""
         super().__init__()
-        self.slideshow_running = slideshow and options.slideshow > 0
         game = gamelist.get_current_game()
         self.after_screensaver = bool(
             screensaver and game and options.autoplay and Autoplay.qualifies(game)
@@ -95,8 +94,7 @@ class Hero(Browse):
                 return Dissolve(self)
             then = CRTon(self)
         if game and autoplay:
-            then = Unzip(game, Autoplay(game, then), quiet=True)
-            then = Download(game, then, autoplay=True, aborted=CRTon(Hero()))
+            then = self.download_and_autoplay(game, then, aborted=CRTon(Hero()))
         return CRToff(then)
 
     @override

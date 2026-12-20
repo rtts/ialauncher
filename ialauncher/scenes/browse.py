@@ -12,7 +12,7 @@ from ialauncher.utils import find_emulator, show_error
 
 from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, hero, popup
 from .download import Download
-from .play import Play
+from .play import Autoplay
 from .starfield import Starfield
 from .unzip import Unzip
 
@@ -157,10 +157,18 @@ class Browse(Scene):
             game.reset()
         return self.launch(game, autorun=not mod & pg.KMOD_ALT)
 
-    def launch(self, game: Game, *, autorun: bool) -> NextScene:
-        """Get the game ready if needed, and play it alongside this scene."""
-        play = Play(game, self, autorun=autorun, wait=False)
-        return Download(game, Unzip(game, play))
+    def launch(self, game: Game, *, autorun: bool) -> NextScene:  # noqa: ARG002
+        """Get the game ready if needed, and play it."""
+        return None
+
+    @staticmethod
+    def download_and_autoplay(
+        game: Game, then: Scene, *, aborted: Scene, wait: bool = True
+    ) -> Download:
+        """Download and unzip the game quietly if needed, and autoplay it."""
+        autoplay = Autoplay(game, then, wait=wait)
+        unzip = Unzip(game, autoplay, quiet=True)
+        return Download(game, unzip, autoplay=True, aborted=aborted)
 
     @override
     def get_events(self) -> list[pg.event.Event]:

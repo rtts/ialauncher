@@ -45,7 +45,8 @@ class TestHero(HeadlessTestCase):
 
     def test_slideshow_keys(self) -> Script:
         """Only keys that do something stop the slideshow, but not Tab or Backspace."""
-        hero = Hero(slideshow=True)
+        hero = Hero()
+        hero.slideshow_running = True
         yield hero
         for k in (pg.K_TAB, pg.K_BACKSPACE, pg.K_LGUI, pg.K_RGUI, pg.K_F15):
             yield key(k)
@@ -120,7 +121,9 @@ class TestHero(HeadlessTestCase):
         """Escape aborts downloading the game to autoplay, and stops the slideshow."""
         game = self.qualify(gamelist.get_current_game(), state="missing")
         self.finish_jobs = False
-        yield Hero(slideshow=True)
+        hero = Hero()
+        hero.slideshow_running = True
+        yield hero
         yield pg.event.Event(ADVANCE)
         yield from self.wait_for(Download)
         yield key(pg.K_ESCAPE)
@@ -218,7 +221,9 @@ class TestHero(HeadlessTestCase):
             mock.patch.object(pg.time, "set_timer", wraps=pg.time.set_timer)
         )
         self.enterContext(mock.patch.object(pg.key, "get_mods", lambda: pg.KMOD_LCTRL))
-        yield Hero(slideshow=True)
+        hero = Hero()
+        hero.slideshow_running = True
+        yield hero
         yield pg.event.Event(pg.MOUSEWHEEL, x=0, y=-1, flipped=False)
         yield from self.wait_for(Grid)
         timers = [call.args for call in set_timer.call_args_list]
