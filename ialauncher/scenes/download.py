@@ -14,10 +14,19 @@ from . import Scene, TitleScreen
 class Download(TitleScreen):
     """Download the game if needed, and continue with the next scene."""
 
-    def __init__(self, game: Game, then: Scene) -> None:
+    def __init__(
+        self,
+        game: Game,
+        then: Scene,
+        *,
+        autoplay: bool = False,
+        aborted: Scene | None = None,
+    ) -> None:
         """Prepare to download the game."""
         self.game = game
         self.then = then
+        self.autoplay = autoplay
+        self.aborted = aborted
         super().__init__()
 
     @override
@@ -25,16 +34,22 @@ class Download(TitleScreen):
         """Start downloading, unless the game already is downloaded."""
         if self.game.is_downloaded() and not self.game.missing_mt32_roms():
             return self.then
-        self.game.download()  # Spawns a new thread
+        self.game.download(autoplay=self.autoplay)  # Spawns a new thread
         return None
 
     @override
     def update(self) -> NextScene:
-        """Draw the progress bar once fetching, or show the error if it failed."""
+        """Draw the progress bar once fetching, or show the error if it failed.
+
+        When downloading for autoplay, remember the failure instead.
+        """
         thread = self.game.download_thread
         if thread is None or not thread.is_alive():
-            if thread is not None and thread.error:
-                show_error(thread.error)
+            if thread is not None and thread.failed:
+                if self.autoplay:
+                    self.game.download_failed = True
+                elif thread.error:
+                    show_error(thread.error)
             return self.then
         if thread.fetching:
             self.draw_progress(thread.progress)
@@ -44,9 +59,9 @@ class Download(TitleScreen):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Cancel on Escape."""
+        """Abort on Escape."""
         if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
-            return self.then
+            return self.aborted or self.then
         return None
 
     @override

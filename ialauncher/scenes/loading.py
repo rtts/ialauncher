@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, override
 import pygame as pg
 
 import games as gd
+from ialauncher import audio
 from ialauncher.engine import NextScene
 from ialauncher.game import MetadataError, downloaded_filenames, read_metadata_cache
 from ialauncher.gamelist import gamelist
@@ -21,6 +22,8 @@ from ialauncher.utils import show_error
 from . import TitleScreen
 from .dissolve import Dissolve
 from .hero import Hero
+from .install import Install
+from .starfield import Starfield
 
 if TYPE_CHECKING:
     from ialauncher.game import Game
@@ -45,6 +48,12 @@ class Loading(TitleScreen):
         self.total = len(self.todo)
         self.downloading: Game | None = None
         super().__init__()
+
+    @override
+    def start(self) -> NextScene:
+        """Open the audio device."""
+        audio.keep_open()
+        return None
 
     @override
     def update(self) -> NextScene:
@@ -135,4 +144,4 @@ class Loading(TitleScreen):
         gamelist.select_game(gamelist.random_game())
         gamelist.load_titlescreens()
         gamelist.watch()
-        return Dissolve(Hero(slideshow=True))
+        return Install(Dissolve(Hero()), first_run=Dissolve(Starfield(Hero())))

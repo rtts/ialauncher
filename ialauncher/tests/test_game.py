@@ -13,7 +13,7 @@ from unittest import mock
 from urllib.error import HTTPError, URLError
 from zipfile import ZipFile
 
-from ialauncher import game
+from ialauncher import __version__, game, options
 from ialauncher.game import CERTIFICATE_HINT, Download, Game, Unzip
 
 URL = "https://example.com/games/Example%20Game%20%281992%29.zip"
@@ -53,9 +53,9 @@ DOWNLOAD_ERRORS: dict[str, tuple[Exception, str]] = {
 class TestDownload(unittest.TestCase):
     """The thread that downloads a game."""
 
-    def download(self, error: Exception) -> Download:
+    def download(self, error: Exception, *, autoplay: bool = False) -> Download:
         """Run a download that fails with the given error, and return it."""
-        download = Download([URL], Path("/path/to/gamedir"))
+        download = Download([URL], Path("/path/to/gamedir"), autoplay=autoplay)
         with (
             mock.patch.object(Download, "request", side_effect=error),
             contextlib.redirect_stdout(io.StringIO()),
@@ -69,9 +69,42 @@ class TestDownload(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.download(error).error, MESSAGE.format(reason))
 
+    def test_autoplay_errors(self) -> None:
+        """Downloads for autoplay ignore every error."""
+        for name, (error, _) in DOWNLOAD_ERRORS.items():
+            with self.subTest(name):
+                self.assertIsNone(self.download(error, autoplay=True).error)
+
     def test_cancelled_download(self) -> None:
         """Cancelling a download shows no error."""
         self.assertIsNone(self.download(InterruptedError("Download cancelled")).error)
+
+    def user_agent(self, *, autoplay: bool) -> str:
+        """Fetch with a fake connection, and return the User-Agent it was sent."""
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        download = Download([URL], directory / "dosbox_drive_c", autoplay=autoplay)
+        response = mock.MagicMock()
+        response.__enter__.return_value.headers = {}
+        response.__enter__.return_value.read.return_value = b""
+        with (
+            mock.patch.object(
+                game.request, "urlopen", return_value=response
+            ) as urlopen,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            download.fetch(URL, directory / "game.zip")
+        return urlopen.call_args.args[0].get_header("User-agent")
+
+    def test_user_agent(self) -> None:
+        """Downloads identify IA Launcher, and say when they are for autoplay."""
+        self.assertEqual(
+            self.user_agent(autoplay=False),
+            f"IALauncher/{__version__} (+https://ialauncher.created.today/)",
+        )
+        self.assertEqual(
+            self.user_agent(autoplay=True),
+            f"IALauncher/{__version__} (autoplay; +https://ialauncher.created.today/)",
+        )
 
     def shared_download(self, other_url: str) -> tuple[Path, Path, mock.Mock]:
         """Download URL after another game downloaded the same filename.
@@ -179,10 +212,11 @@ class TestGame(unittest.TestCase):
 
     def test_one_unzip(self) -> None:
         """A game that's being unzipped isn't ready, and isn't unzipped twice."""
-        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        games_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.object(options, "games_dir", games_dir))
         metadata = {"title": "Game", "year": "1990", "url": "https://example.com/G.ZIP"}
-        game = Game(directory, metadata)
-        game.gamedir.mkdir()
+        game = Game(games_dir / "game", metadata)
+        game.gamedir.mkdir(parents=True)
         release = threading.Event()
         with mock.patch.object(Unzip, "work", lambda _: release.wait()):
             thread = game.unzip()

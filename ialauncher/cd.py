@@ -7,10 +7,14 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 from threading import Event, Lock, Thread
+from urllib import request
+from urllib.parse import quote
 
 import pygame as pg
 
 from ialauncher import audio, options
+from ialauncher.game import user_agent
+from ialauncher.utils import tls_context
 
 SECTOR = 2352
 FRAMES_PER_SECOND = 75
@@ -22,6 +26,26 @@ CHECKED_SAMPLES = 8 * SECTOR // 2
 FILE_LINE = re.compile(r'\s*FILE\s+(?:"([^"]*)"|(\S+))', re.IGNORECASE)
 TRACK_LINE = re.compile(r"\s*TRACK\s+(\d+)\s+(\S+)", re.IGNORECASE)
 INDEX_LINE = re.compile(r"\s*INDEX\s+0*1\s+(\d+):(\d+):(\d+)", re.IGNORECASE)
+ESPRITS = (
+    "02. Mise en Abyme",
+    "03. Eudaimonia",
+    "04. Aletheia",
+    "05. Apophenia",
+    "06. L’appel du Vide",  # noqa: RUF001
+    "07. Quam Pulchra Es",
+    "08. Knight of Infinite Resignation",
+    "09. Trivium",
+    "10. Quadrivium",
+    "11. Subjective Omnipotence",
+    "12. Parallel Play",
+    "13. Chaoskampf II",
+    "14. No One Left",
+    "15. Coup de Foudre",
+    "16. Raison d’Être",  # noqa: RUF001
+    "17. Ataraxia",
+    "18. Koyaanisqatsi",
+)
+URL = "https://splendor.wtf/escalier/{}.opus"
 
 
 @dataclass
@@ -117,6 +141,52 @@ class CD:
         return next((p for p in path.parent.iterdir() if p.name.lower() == lower), path)
 
 
+@dataclass
+class Esprit:
+    """A single track of L’esprit de L’escalier."""  # noqa: RUF002
+
+    title: str
+    file: Path
+
+    def __str__(self) -> str:
+        """Return the title of the song."""
+        return self.title
+
+    def download(self, stopped: Event) -> None:
+        """Download the song, unless stopped, and raise any error."""
+        url = URL.format(quote(self.title, safe=""))
+        headers = {"User-Agent": user_agent(autoplay=False)}
+        part = self.file.with_name(f"{self.file.name}.part")
+        print(f"Downloading {url}")
+        try:
+            with (
+                request.urlopen(  # noqa: S310
+                    request.Request(url, headers=headers),  # noqa: S310
+                    timeout=60,
+                    context=tls_context(),
+                ) as response,
+                part.open("wb") as f,
+            ):
+                while block := response.read(1024 * 64):
+                    if stopped.is_set():
+                        return
+                    f.write(block)
+            part.replace(self.file)
+        finally:
+            part.unlink(missing_ok=True)
+
+
+class Escalier:
+    """The album L’esprit de L’escalier."""  # noqa: RUF002
+
+    def __init__(self, games_dir: Path) -> None:
+        """Put the songs in the playlist, stored in the root of the games directory."""
+        self.title = "L’esprit de L’escalier"  # noqa: RUF001
+        self.playlist: list[Track | Esprit] = [
+            Esprit(title, games_dir / f"{title}.opus") for title in ESPRITS
+        ]
+
+
 class Jukebox(Thread):
     """Play random tracks from random CDs beneath the games directory."""
 
@@ -124,6 +194,7 @@ class Jukebox(Thread):
         """Prepare to play CDs."""
         super().__init__(daemon=True)
         self.channel: pg.mixer.Channel | None = None
+        self.music = False
         self.stopped = Event()
         self.lock = Lock()
 
@@ -141,26 +212,57 @@ class Jukebox(Thread):
 
     def run(self) -> None:
         """Keep playing random tracks from random CDs."""
-        cds = self.cds()
-        while cds:
-            cd = random.choice(cds)  # noqa: S311
-            track = random.choice(cd.playlist)  # noqa: S311
+        sources: list[CD | Escalier] = [*self.cds()]
+        if options.games_dir is not None:
+            sources.append(Escalier(options.games_dir))
+        while sources:
+            source = random.choice(sources)  # noqa: S311
+            index = random.randrange(len(source.playlist))  # noqa: S311
+            item = source.playlist[index]
             try:
-                samples = track.samples()
-            except OSError:
+                if isinstance(item, Esprit):
+                    keep_playing = self.play_song(source.title, item)
+                else:
+                    keep_playing = self.play_track(source.title, item)
+            except Exception:  # noqa: BLE001 - a download can raise anything
+                source.playlist.pop(index)
+                if not source.playlist:
+                    sources.remove(source)
+                continue
+            if not keep_playing:
                 return
-            with self.lock, audio.opened() as mixer:
-                if self.stopped.is_set() or mixer is None:
-                    return
-                try:
-                    channel = self.channel = pg.mixer.Sound(buffer=samples).play()
-                except pg.error:
-                    return
-                channel.set_volume(self.volume)
-                print(f"Now playing: {cd.title}, {track}")
-            while channel.get_busy():
-                if self.stopped.wait(POLL_INTERVAL):
-                    return
+
+    def play_track(self, title: str, track: Track) -> bool:
+        """Play the track to the end, and return whether to keep playing."""
+        samples = track.samples()
+        with self.lock, audio.opened() as mixer:
+            if self.stopped.is_set() or mixer is None:
+                return False
+            channel = self.channel = pg.mixer.Sound(buffer=samples).play()
+            channel.set_volume(self.volume)
+            print(f"Now playing: {title}, {track}")
+        while channel.get_busy():
+            if self.stopped.wait(POLL_INTERVAL):
+                return False
+        return True
+
+    def play_song(self, title: str, song: Esprit) -> bool:
+        """Download the song if needed, stream it, and return whether to go on."""
+        if not song.file.is_file():
+            song.download(self.stopped)
+        with self.lock, audio.opened() as mixer:
+            if self.stopped.is_set() or mixer is None:
+                return False
+            pg.mixer.music.load(song.file)
+            pg.mixer.music.set_volume(self.volume)
+            pg.mixer.music.play()
+            self.music = True
+            print(f"Now playing: {title}, {song}")
+        while pg.mixer.music.get_busy():
+            audio.keep_open()
+            if self.stopped.wait(POLL_INTERVAL):
+                return False
+        return True
 
     @property
     def volume(self) -> float:
@@ -171,5 +273,9 @@ class Jukebox(Thread):
         """Stop the music."""
         with self.lock:
             self.stopped.set()
-            if self.channel is not None and pg.mixer.get_init():
+            if not pg.mixer.get_init():
+                return
+            if self.channel is not None:
                 self.channel.stop()
+            if self.music:
+                pg.mixer.music.stop()

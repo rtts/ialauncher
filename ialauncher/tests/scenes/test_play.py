@@ -55,7 +55,7 @@ class TestAutoplay(HeadlessTestCase):
     loaded = True
 
     def test_qualifies(self) -> None:
-        """Only a downloaded DOSBox game with a start command and time autoplays."""
+        """A DOSBox game with a start command and time autoplays, downloaded or not."""
         game = self.qualify(self.game())
         self.assertTrue(Autoplay.qualifies(game))
         self.qualify(game).autoplay = 0
@@ -65,7 +65,7 @@ class TestAutoplay(HeadlessTestCase):
         self.qualify(game).emulator_start = None
         self.assertFalse(Autoplay.qualifies(game))
         self.qualify(game, "missing")
-        self.assertFalse(Autoplay.qualifies(game))
+        self.assertTrue(Autoplay.qualifies(game))
 
     def test_skip(self) -> Script:
         """A game that doesn't qualify continues right away."""

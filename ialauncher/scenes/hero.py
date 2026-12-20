@@ -64,6 +64,9 @@ class Hero(Browse):
     def handle(self, event: pg.event.Event) -> NextScene:
         """Switch off the CRT when the slideshow advances, and autoplay the game.
 
+        Download the game first if needed. Escape aborts the download,
+        and switches the CRT back on without the slideshow.
+
         Switch the CRT back on with the next game, or after the
         screensaver, continue with the screensaver. When the game can't
         be autoplayed, dissolve into the next game instead.
@@ -93,6 +96,7 @@ class Hero(Browse):
             then = CRTon(self)
         if game and autoplay:
             then = Unzip(game, Autoplay(game, then), quiet=True)
+            then = Download(game, then, autoplay=True, aborted=CRTon(Hero()))
         return CRToff(then)
 
     @override
@@ -161,7 +165,7 @@ class Hero(Browse):
     ) -> NextScene:
         """Unzip the game if needed, and autoplay or record it with the CRT off.
 
-        Like the slideshow, never download the game.
+        Unlike the slideshow, never download the game.
         """
         game = gamelist.get_current_game()
         if game is None or game.is_running() or not game.is_downloaded():

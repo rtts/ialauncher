@@ -18,7 +18,7 @@ from unittest import mock
 import pygame as pg
 
 import games as gd
-from ialauncher import __main__, bios, config, engine, options, scenes, utils
+from ialauncher import __main__, bios, cd, config, engine, options, scenes, utils
 from ialauncher.cga import cga
 from ialauncher.cheats import cheats
 from ialauncher.emulator import EmulatorError
@@ -118,6 +118,7 @@ class Faked:
     """A thread that never runs, but that the test finishes instead."""
 
     alive = True
+    failed = False
     error: str | None
     effect: Callable[[], None]
 
@@ -128,6 +129,7 @@ class Faked:
     def finish(self, error: str | None = None) -> None:
         """Finish, with its effect unless there's an error."""
         self.alive = False
+        self.failed = error is not None
         self.error = error
         if error is None:
             self.effect()
@@ -136,9 +138,11 @@ class Faked:
 class FakeDownload(Faked, Download):
     """A download that the test finishes."""
 
-    def __init__(self, game: Game, effect: Callable[[], None]) -> None:
+    def __init__(
+        self, game: Game, effect: Callable[[], None], *, autoplay: bool = False
+    ) -> None:
         """Prepare to download the game."""
-        super().__init__(game.urls, game.gamedir)
+        super().__init__(game.urls, game.gamedir, autoplay=autoplay)
         self.effect = effect
 
     @override
@@ -286,6 +290,7 @@ class HeadlessTestCase(unittest.TestCase):
         self.enterContext(mock.patch.object(Gamelist, "add", add_game_once))
         self.enterContext(mock.patch.object(pg.time, "Clock", Clock))
         self.enterContext(mock.patch.object(bios, "tune", return_value=None))
+        self.enterContext(mock.patch.object(cd.Esprit, "download", side_effect=OSError))
         self.enterContext(mock.patch.object(loading, "read_metadata_cache", find_games))
         self.enterContext(
             mock.patch.object(loading.Loading, "load_games", load_many_games)
@@ -308,11 +313,14 @@ class HeadlessTestCase(unittest.TestCase):
             self.load()
 
     def fake_config(self) -> None:
-        """Store ialauncher.ini in a temporary directory, with the usual games."""
+        """Store ialauncher.ini and an empty games directory in a temp directory."""
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         file = directory / "ialauncher.ini"
         self.enterContext(mock.patch.object(config, "config_file", lambda: file))
-        config.write_games_dir(GAMES_DIR)
+        games_dir = directory / "games"
+        games_dir.mkdir()
+        config.write_games_dir(games_dir)
+        options.games_dir = games_dir
 
     def fake_crt(self) -> None:
         """Skip the frames of CRT, unless the test animates it."""
@@ -357,10 +365,11 @@ class HeadlessTestCase(unittest.TestCase):
         def reset(game: Game) -> None:
             files.pop(game.identifier, None)
 
-        def start_download(game: Game) -> None:
-            game.download_thread = self.job(
-                self.downloads, FakeDownload(game, becomes(game, "downloaded"))
+        def start_download(game: Game, *, autoplay: bool = False) -> None:
+            download = FakeDownload(
+                game, becomes(game, "downloaded"), autoplay=autoplay
             )
+            game.download_thread = self.job(self.downloads, download)
 
         def start_unzip(game: Game) -> Unzip:
             if game.unzip_thread and game.unzip_thread.is_alive():

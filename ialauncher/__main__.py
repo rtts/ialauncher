@@ -11,12 +11,11 @@ import games
 
 from . import options
 from .cleanup import cleanup
-from .config import read_games_dir
+from .config import read_games_dir, read_options
 from .emulator import has_opengl
 from .engine import run
 from .game import Game, write_metadata_cache
 from .gamelist import gamelist
-from .scenes.install import Install
 from .scenes.loading import Loading
 from .utils import show_error
 
@@ -44,9 +43,7 @@ def main() -> None:
 
 def launch() -> None:
     """Parse the command-line arguments and start IA Launcher."""
-    parser = argparse.ArgumentParser(
-        description="DOSBox frontend for the Internet Archive MS-DOS games collection"
-    )
+    parser = argparse.ArgumentParser(description="The greatest games launcher ever")
     parser.add_argument(
         "--slideshow",
         type=int,
@@ -83,7 +80,7 @@ def launch() -> None:
     parser.add_argument(
         "--autoplay",
         action=argparse.BooleanOptionalAction,
-        help="Autoplay games in the slideshow and screensaver (disabled by default)",
+        help="Autoplay games in the slideshow and screensaver (enabled by default)",
     )
     parser.add_argument(
         "--fullscreen",
@@ -125,6 +122,7 @@ def launch() -> None:
         action="store_true",
         help=argparse.SUPPRESS,
     )
+    use_config(parser)
     args = parser.parse_args()
 
     if args.build_cache:
@@ -141,22 +139,28 @@ def launch() -> None:
     if args.cleanup:
         games_dir = read_games_dir()
         if games_dir is None:
-            sys.exit("No games directory configured yet, start IA Launcher first")
+            sys.exit("Error: no games directory configured.")
         cleanup(games_dir)
         return
 
     if args.stats:
         options.games_dir = read_games_dir()
+        if options.games_dir is None:
+            sys.exit("Error: no games directory configured.")
         print_stats(Path(games.__file__).parent)
         return
 
     set_options(args)
+    if args.slurp:
+        options.games_dir = read_games_dir()
+        if options.games_dir is None or not options.games_dir.is_dir():
+            sys.exit("Error: no games directory configured.")
     has_opengl()
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
     try:
         run(
-            Install(Loading(slurp=args.slurp)),
+            Loading(slurp=args.slurp),
             title="IA Launcher",
             fullscreen=options.fullscreen,
         )
@@ -192,6 +196,15 @@ def print_histogram(values: list[int], bin_size: int = 10, width: int = 50) -> N
     for start in sorted(bins):
         bar = "#" * max(1, round(bins[start] * width / most))
         print(f"{start:4}-{start + bin_size - 1:<4} {bar} {bins[start]}")
+
+
+def use_config(parser: argparse.ArgumentParser) -> None:
+    """Default the command-line arguments to the options in ialauncher.ini."""
+    try:
+        parser.set_defaults(**read_options())
+    except ValueError as e:
+        show_error(str(e))
+        sys.exit(1)
 
 
 def set_options(args: argparse.Namespace) -> None:  # noqa: C901

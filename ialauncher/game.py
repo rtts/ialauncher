@@ -26,7 +26,7 @@ import pygame as pg
 
 import games
 
-from . import config, options
+from . import __version__, config, options
 from .emulator import (
     NO_WINDOW,
     get_dosbox_command,
@@ -55,6 +55,7 @@ MT32_ROMS_URL = (
     "https://archive.org/download/mame-versioned-roland-mt-32-and-cm-32l-rom-files/"
     "MT-32_and_CM-32L_MAME-Versioned_ROM_files..zip"
 )
+HOMEPAGE = "https://ialauncher.created.today/"
 
 NOT_APPLICABLE = "n/a"
 DOSBOX_DEFAULTS = {
@@ -80,6 +81,7 @@ class Game:
         self.path = path
         self.identifier = path.name
         self.download_thread: Download | None = None
+        self.download_failed = False
         self.unzip_thread: Unzip | None = None
         self.emulator: Emulator | None = None
         self.thumbnails: dict[tuple[int, int], pg.Surface] = {}
@@ -121,12 +123,23 @@ class Game:
         }
         self.memsize = metadata.get("memsize")
         self.machine = metadata.get("machine")
-        datadir = {"scummvm": "scummvm_data", "qemu": "qemu_data"}.get(
+        self.datadir = {"scummvm": "scummvm_data", "qemu": "qemu_data"}.get(
             self.engine, "dosbox_drive_c"
         )
-        games_dir = options.games_dir or self.path.parent
-        self.gamedir = games_dir / self.identifier / datadir
-        self.drive_c = self.gamedir / metadata.get("root", "")
+        self.root = metadata.get("root", "")
+
+    @property
+    def gamedir(self) -> Path:
+        """Return the directory the game is unzipped into."""
+        if options.games_dir is None:
+            msg = "The games directory is not set."
+            raise RuntimeError(msg)
+        return options.games_dir / self.identifier / self.datadir
+
+    @property
+    def drive_c(self) -> Path:
+        """Return the directory that DOSBox mounts as drive C."""
+        return self.gamedir / self.root
 
     def get_emulator(self) -> list[str]:
         """Return the emulator's command, or raise EmulatorError."""
@@ -340,10 +353,14 @@ class Game:
             return
         shutil.rmtree(self.gamedir, ignore_errors=True)
 
-    def download(self) -> None:
+    def download(self, *, autoplay: bool = False) -> None:
         """Start downloading the game in a new thread."""
         self.download_thread = Download(
-            self.urls, self.gamedir, size=self.size, romdir=self.missing_mt32_roms()
+            self.urls,
+            self.gamedir,
+            size=self.size,
+            romdir=self.missing_mt32_roms(),
+            autoplay=autoplay,
         )
         self.download_thread.start()
 
@@ -451,6 +468,7 @@ class Job(Thread):
         self.files = downloaded_filenames(urls, gamedir.parent)
         self.filename = ""
         self.action = ""
+        self.failed = False
         self.error: str | None = None
         super().__init__(daemon=True)
 
@@ -476,6 +494,7 @@ class Job(Thread):
 
     def fail(self, error: Exception) -> None:
         """Record an action that failed, with the full error."""
+        self.failed = True
         if type(error) is URLError and isinstance(error.reason, Exception):
             error = error.reason  # The actual error is inside
         if isinstance(error, HTTPError):
@@ -498,11 +517,14 @@ class Download(Job):
         *,
         size: int | None = None,
         romdir: Path | None = None,
+        autoplay: bool = False,
     ) -> None:
         """Prepare to download the URLs next to gamedir, and MT-32 ROMs to romdir."""
         super().__init__(urls, gamedir)
         self.size = size
         self.romdir = romdir
+        self.autoplay = autoplay
+        self.user_agent = user_agent(autoplay=autoplay)
         self.downloaded = 0
         self.step = 0
         self.steps = 1
@@ -515,6 +537,15 @@ class Download(Job):
         """Cancel the download and wait for the thread to finish."""
         self.cancelled.set()
         self.join()
+
+    @override
+    def fail(self, error: Exception) -> None:
+        """Fail unless autoplaying."""
+        if self.autoplay:
+            self.failed = True
+            print(" failed, never mind.")
+        else:
+            super().fail(error)
 
     @override
     def work(self) -> None:
@@ -566,7 +597,9 @@ class Download(Job):
         self.fetching = True
         with (
             request.urlopen(  # noqa: S310
-                url, timeout=60, context=tls_context()
+                request.Request(url, headers={"User-Agent": self.user_agent}),  # noqa: S310
+                timeout=60,
+                context=tls_context(),
             ) as response,
             dest.open("wb") as f,
         ):
@@ -694,3 +727,12 @@ def write_metadata_cache(games_dir: Path, cache: dict[str, dict[str, str]]) -> N
     with suppress(OSError):
         file = games_dir / METADATA_CACHE
         file.write_text(json.dumps(cache, indent=4), encoding="utf-8")
+
+
+def user_agent(*, autoplay: bool) -> str:
+    """Return the User-Agent that identifies IA Launcher to the Internet Archive.
+
+    Add the "autoplay" marker if the download was unattended.
+    """
+    comment = f"autoplay; +{HOMEPAGE}" if autoplay else f"+{HOMEPAGE}"
+    return f"IALauncher/{__version__} ({comment})"

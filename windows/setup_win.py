@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import tomllib
 
@@ -10,10 +11,12 @@ sys.path.insert(0, root)
 
 with open("pyproject.toml", "rb") as f:
     project = tomllib.load(f)["project"]
+with open("ialauncher/__init__.py", encoding="utf-8") as f:
+    version = re.search(r'^__version__ = "(.+)"$', f.read(), re.MULTILINE).group(1)
 
 setup(
     name="IA Launcher",
-    version=project["version"],
+    version=version,
     description=project["description"],
     author="Return to the Source",
     author_email=project["authors"][0]["email"],
@@ -28,7 +31,7 @@ setup(
         },
         "bdist_msi": {
             "product_name": "IA Launcher",
-            "output_name": f"ialauncher-{project['version']}-amd64.msi",
+            "output_name": f"ialauncher-{version}-amd64.msi",
             "upgrade_code": "{5CFBACDE-7A56-4C59-879B-A5B263B5D68A}",
             "all_users": False,
             "install_icon": "windows/ia.ico",

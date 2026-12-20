@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ialauncher"
-version = "3.0.0"
+dynamic = ["version"]
 description = "A DOSBox frontend for the Internet Archive"
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -22,6 +22,9 @@ Homepage = "https://ialauncher.created.today/"
 
 [project.scripts]
 ialauncher = "ialauncher.__main__:main"
+
+[tool.hatch.version]
+path = "ialauncher/__init__.py"
 
 [tool.hatch.build]
 include = [

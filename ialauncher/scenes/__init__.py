@@ -2,22 +2,22 @@
 
 Scene transitions:
 
-- Install > Loading
-- Install > enter > Loading
-- Install > enter, Y > Loading
-- Install > escape > quit
-- Loading > Dissolve > Hero
+- Loading > Install > Dissolve > Hero
 - Loading > escape > quit
+- Install > Dissolve > Hero
+- Install > enter > Dissolve > Starfield
+- Install > enter, Y > Dissolve > Starfield
+- Install > escape > quit
 - Hero > enter > CRToff > Download > Unzip > Play > CRTon > Hero
 - Hero > ctrl-enter > Download > Unzip > Hero
 - Hero > ctrl-R > CRToff > Unzip > Record > CRTon > Hero
 - Hero > ctrl-shift-R > CRToff > Unzip > Record > CRTon > Hero
 - Hero > ctrl-A > CRToff > Unzip > Autoplay > CRTon > Hero
-- Hero > space > CRToff > Unzip > Autoplay > CRTon > Hero
-- Hero > ADVANCE > CRToff > Unzip > Autoplay > CRTon > Hero
+- Hero > space > CRToff > Download > Unzip > Autoplay > CRTon > Hero
+- Hero > ADVANCE > CRToff > Download > Unzip > Autoplay > CRTon > Hero
 - Hero > space > Dissolve > Hero
 - Hero > ADVANCE > Dissolve > Hero
-- Hero > CRToff > Unzip > Autoplay > Starfield
+- Hero > CRToff > Download > Unzip > Autoplay > Starfield
 - Hero > delete > Starfield
 - Hero > IDLE > Starfield
 - Hero > minus > Grid
@@ -210,7 +210,7 @@ class Blackout(Scene):
         return [pg.event.wait(CHECK_INTERVAL)]
 
 
-def draw_box(
+def popup(
     lines: Sequence[tuple[str, tuple[int, int, int]]],
     colors: tuple[tuple[int, int, int], tuple[int, int, int]],
     columns: int,

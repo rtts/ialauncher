@@ -6,6 +6,18 @@ import sys
 from pathlib import Path
 
 SECTION = "ialauncher"
+OPTIONS = {
+    "fullscreen": "getboolean",
+    "slideshow": "getint",
+    "idle": "getint",
+    "warp": "getfloat",
+    "density": "getint",
+    "mtbc": "getint",
+    "autoplay": "getboolean",
+    "dosbox": "get",
+    "scummvm": "get",
+    "qemu": "get",
+}
 
 
 def config_dir() -> Path:
@@ -48,6 +60,25 @@ def read_games_dir() -> Path | None:
     config.read(config_file(), encoding="utf-8")
     games_dir = config.get(SECTION, "games_dir", fallback=None)
     return Path(games_dir) if games_dir else None
+
+
+def read_options() -> dict[str, bool | int | float | str]:
+    """Return the command-line options set in ialauncher.ini, or raise ValueError."""
+    config = configparser.ConfigParser(interpolation=None)
+    try:
+        config.read(config_file(), encoding="utf-8")
+    except configparser.Error as e:
+        msg = f"Invalid {config_file()}\n\n{e}"
+        raise ValueError(msg) from e
+    values = {}
+    for name, getter in OPTIONS.items():
+        if config.has_option(SECTION, name):
+            try:
+                values[name] = getattr(config, getter)(SECTION, name)
+            except ValueError as e:
+                msg = f"Invalid {name} in {config_file()}\n\n{e}"
+                raise ValueError(msg) from e
+    return values
 
 
 def write_games_dir(games_dir: Path) -> None:

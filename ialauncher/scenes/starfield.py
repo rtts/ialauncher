@@ -74,6 +74,19 @@ class Starfield(Scene):
 
     @override
     def start(self) -> NextScene:
+        """Fill the field with stars, unless draw() did, and start the music."""
+        if not self.stars:
+            self.populate()
+        self.jukebox.start()
+        return None
+
+    @override
+    def draw(self) -> None:
+        """Fill the field with stars and draw the first frame, for Dissolve."""
+        self.populate()
+        self.update()
+
+    def populate(self) -> None:
         """Fill the field with stars at random depths."""
         width, height = self.screen.get_size()
         while len(self.stars) < options.density:
@@ -90,8 +103,6 @@ class Starfield(Scene):
             for _ in range(int(expected + random.random())):  # noqa: S311
                 self.stars.append(self.star(random.uniform(0.33, 1), axial=True))  # noqa: S311
         self.stars.sort(key=lambda star: star.z, reverse=True)
-        self.jukebox.start()
-        return None
 
     @override
     def stop(self) -> None:

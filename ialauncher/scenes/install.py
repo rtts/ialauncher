@@ -5,38 +5,50 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher import options, vga
+from ialauncher import audio, options, vga
 from ialauncher.bios import speaker
 from ialauncher.config import default_games_dir, read_games_dir, write_games_dir
 from ialauncher.engine import NextScene
+from ialauncher.gamelist import gamelist
 from ialauncher.utils import show_error
 
-from . import WHITE, Scene, TitleScreen, draw_box
+from . import WHITE, Scene, TitleScreen, popup
 
 BLUE = (0, 0, 170)
 RED = (170, 0, 0)
 YELLOW = (255, 255, 85)
-QUESTION = (
-    "Welcome to IA Launcher!",
-    "",
-    "In which directory would you like to store your games?",
-)
-CONFIRMATION = (
-    ("That directory does not exist! Create it?", WHITE),
-    ("", WHITE),
-    ("Press 'Y' to create, 'N' to retype directory.", YELLOW),
-)
+WELCOME = """\
+Welcome to the greatest games launcher ever!
+
+If you leave IA Launcher running as a screensaver,
+it will slowly download {count:,} MS-DOS games from
+the Internet Archive and play them on its own. The
+amount of game data will asymptotically approach a
+total of about {size:,} GB.
+
+Where would you like to store the games?"""
+CONFIRMATION = """\
+That directory does not exist! Create it?
+
+Press 'Y' to create, 'N' to retype directory."""
 PROMPT = "\x10 "
-COLUMNS = 56
+COLUMNS = 50
 ENTER_KEYS = {pg.K_RETURN, pg.K_KP_ENTER}
 
 
-class Install(TitleScreen):
-    """Ask where to store the games, in front of the title screen with progress bar."""
+def keys_in_yellow(text: str) -> list[tuple[str, tuple[int, int, int]]]:
+    """Split the text into white lines, with the keys to press in yellow last."""
+    *lines, keys = text.splitlines()
+    return [*((line, WHITE) for line in lines), (keys, YELLOW)]
 
-    def __init__(self, then: Scene) -> None:
+
+class Install(TitleScreen):
+    """On first run, display a welcome message and ask where to store the games."""
+
+    def __init__(self, then: Scene, *, first_run: Scene) -> None:
         """Prefill the saved or default directory and put the cursor at the end."""
         self.then = then
+        self.first_run = first_run
         self.games_dir = read_games_dir()
         self.text = str(self.games_dir or default_games_dir())
         self.cursor = len(self.text)
@@ -50,13 +62,15 @@ class Install(TitleScreen):
         if self.games_dir and self.games_dir.is_dir():
             options.games_dir = self.games_dir
             return self.then
+        audio.keep_open()
         speaker.bleep()
         return None
 
     @override
     def update(self) -> NextScene:
-        """Draw the title screen with an empty progress bar, and the dialog on top."""
-        self.draw_progress(0)
+        """Open audio device and draw the title screen with a full progress bar."""
+        audio.keep_open()
+        self.draw_progress(1)
         return None
 
     @override
@@ -135,7 +149,7 @@ class Install(TitleScreen):
             self.cursor += len(event.unicode)
 
     def save(self) -> NextScene:
-        """Create the directory and save it, then continue, or show why that failed."""
+        """Save the directory, creating it, and start the first run, or show why not."""
         games_dir = self.chosen_dir()
         try:
             games_dir.mkdir(parents=True, exist_ok=True)
@@ -145,21 +159,25 @@ class Install(TitleScreen):
             self.confirming = False
             return None
         options.games_dir = games_dir
-        return self.then
+        return self.first_run
 
     def draw_dialog(self) -> None:
-        """Draw the question and the directory, with a blinking cursor."""
-        lines = [(line, WHITE) for line in QUESTION]
+        """Draw the welcome popup with a blinking cursor."""
+        games = gamelist.all_games
+        size = round(sum(game.size or 0 for game in games) / 1e9)
+        welcome = WELCOME.format(count=len(games), size=size)
+        lines = [(line, WHITE) for line in welcome.splitlines()]
         lines += [("", WHITE), (PROMPT + self.visible_text(), WHITE)]
-        left, top = draw_box(lines, (WHITE, BLUE), COLUMNS)
+        left, top = popup(lines, (WHITE, BLUE), COLUMNS)
         column = len(PROMPT) + self.cursor - self.offset
         vga.buffer.cursor = left + column, top + len(lines) - 1
 
     def draw_confirmation(self) -> None:
         """Ask whether to create the directory."""
-        columns = max(len(line) for line, _ in CONFIRMATION)
-        lines = [(line.center(columns), color) for line, color in CONFIRMATION]
-        draw_box(lines, (WHITE, RED), columns)
+        lines = keys_in_yellow(CONFIRMATION)
+        columns = max(len(line) for line, _ in lines)
+        lines = [(line.center(columns), color) for line, color in lines]
+        popup(lines, (WHITE, RED), columns)
 
     def visible_text(self) -> str:
         """Return the part of the directory that fits, scrolled to show the cursor."""

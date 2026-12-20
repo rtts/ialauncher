@@ -109,7 +109,13 @@ class Autoplay(Play):
 
     @staticmethod
     def qualifies(game: Game) -> bool:
-        """Return whether the game qualifies to autoplay."""
+        """Return whether the game qualifies to autoplay.
+
+        A game that failed to download for autoplay before doesn't, until
+        it's downloaded some other way.
+        """
+        if game.download_failed and not game.is_downloaded():
+            return False
         if not game.autoplay:
             return False
         if game.engine != "dosbox" or not game.emulator_start:
@@ -118,4 +124,4 @@ class Autoplay(Play):
             get_dosbox_command()
         except EmulatorError:
             return False
-        return game.is_downloaded()
+        return True

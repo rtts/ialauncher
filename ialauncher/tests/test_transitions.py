@@ -12,6 +12,7 @@ from ialauncher import config, options, scenes
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import snake
 from ialauncher.scenes.browse import IDLE
+from ialauncher.scenes.dissolve import Dissolve
 from ialauncher.scenes.edit import Edit
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
@@ -63,46 +64,56 @@ def skip_intro(intro: snake.Intro) -> Events:
     return None
 
 
+def make_install() -> Install:
+    """Return Install, continuing with Hero, or with Starfield on the first run."""
+    return Install(Dissolve(Hero()), first_run=Dissolve(Starfield(Hero())))
+
+
 class TestInstall(HeadlessTestCase):
     """The transitions from Install."""
 
+    loaded = True
+
     def test_known(self) -> Script:
-        """Install > Loading."""
-        yield from self.expect(Install(Loading()))
+        """Install > Dissolve > Hero."""
+        yield from self.expect(make_install())
 
     def test_enter(self) -> Script:
-        """Install > enter > Loading."""
+        """Install > enter > Dissolve > Starfield."""
         config.config_file().unlink()
+        options.games_dir = None
         directory = self.enterContext(tempfile.TemporaryDirectory())
 
         def enter(install: Install) -> Events:
             install.text = directory
             return key(pg.K_RETURN)
 
-        yield from self.expect(Install(Loading()), enter)
+        yield from self.expect(make_install(), enter)
 
     def test_create(self) -> Script:
-        """Install > enter, Y > Loading."""
+        """Install > enter, Y > Dissolve > Starfield."""
         config.config_file().unlink()
+        options.games_dir = None
         directory = self.enterContext(tempfile.TemporaryDirectory())
 
         def enter_y(install: Install) -> Events:
             install.text = f"{directory}/games"
             return [*key(pg.K_RETURN), *key(pg.K_y, unicode="y")]
 
-        yield from self.expect(Install(Loading()), enter_y)
+        yield from self.expect(make_install(), enter_y)
 
     def test_escape(self) -> Script:
         """Install > escape > quit."""
         config.config_file().unlink()
-        yield from self.expect(Install(Loading()), key(pg.K_ESCAPE))
+        options.games_dir = None
+        yield from self.expect(make_install(), key(pg.K_ESCAPE))
 
 
 class TestLoading(HeadlessTestCase):
     """The transitions from Loading."""
 
     def test_loaded(self) -> Script:
-        """Loading > Dissolve > Hero."""
+        """Loading > Install > Dissolve > Hero."""
         yield from self.expect(Loading())
 
     def test_escape(self) -> Script:
@@ -141,16 +152,18 @@ class TestHero(HeadlessTestCase):
         yield from self.expect(Hero(), key(pg.K_a, pg.KMOD_LCTRL, "\x01"))
 
     def test_space(self) -> Script:
-        """Hero > space > CRToff > Unzip > Autoplay > CRTon > Hero."""
+        """Hero > space > CRToff > Download > Unzip > Autoplay > CRTon > Hero."""
         self.qualify(gamelist.get_current_game())
         yield from self.expect(Hero(), key(pg.K_SPACE))
 
     def test_space_without_autoplay(self) -> Script:
         """Hero > space > Dissolve > Hero."""
+        options.autoplay = False
         yield from self.expect(Hero(), key(pg.K_SPACE))
 
     def test_slideshow_without_autoplay(self) -> Script:
         """Hero > ADVANCE > Dissolve > Hero."""
+        options.autoplay = False
         yield from self.expect(Hero(slideshow=True), pg.event.Event(ADVANCE))
 
     def test_space_not_autoplayable(self) -> Script:
@@ -168,12 +181,12 @@ class TestHero(HeadlessTestCase):
         yield from self.expect(Hero(slideshow=True), pg.event.Event(ADVANCE))
 
     def test_slideshow(self) -> Script:
-        """Hero > ADVANCE > CRToff > Unzip > Autoplay > CRTon > Hero."""
+        """Hero > ADVANCE > CRToff > Download > Unzip > Autoplay > CRTon > Hero."""
         self.qualify(gamelist.get_current_game())
         yield from self.expect(Hero(slideshow=True), pg.event.Event(ADVANCE))
 
     def test_after_screensaver(self) -> Script:
-        """Hero > CRToff > Unzip > Autoplay > Starfield."""
+        """Hero > CRToff > Download > Unzip > Autoplay > Starfield."""
         options.slideshow = 0
         self.qualify(gamelist.get_current_game())
         yield from self.expect(Hero(screensaver=True))

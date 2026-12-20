@@ -1,6 +1,6 @@
 """Default options for IA Launcher.
 
-They can be overridden with command-line arguments.
+They can be overridden in ialauncher.ini, and with command-line arguments.
 """
 
 from pathlib import Path
@@ -11,7 +11,7 @@ idle: int = 60
 warp: float = 1.0
 density: int = 2000
 mtbc: int = 90
-autoplay: bool = False
+autoplay: bool = True
 muted: bool = False
 dosbox_executable: str | None = None
 scummvm_executable: str | None = None

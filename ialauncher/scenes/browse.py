@@ -10,7 +10,7 @@ from ialauncher.game import EMULATOR_FAILED, Game, MetadataError
 from ialauncher.gamelist import gamelist
 from ialauncher.utils import find_emulator, show_error
 
-from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, draw_box, hero
+from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, hero, popup
 from .download import Download
 from .play import Play
 from .starfield import Starfield
@@ -318,4 +318,4 @@ class Browse(Scene):
     def draw_message(self) -> None:
         """Draw the message in the middle of the screen."""
         lines = [(self.message, BLACK)]
-        draw_box(lines, (BLACK, MAGENTA), len(self.message))
+        popup(lines, (BLACK, MAGENTA), len(self.message))

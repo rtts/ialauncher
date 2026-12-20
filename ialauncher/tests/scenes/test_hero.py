@@ -6,6 +6,7 @@ import pygame as pg
 
 from ialauncher import options
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes.download import Download
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
 from ialauncher.scenes.play import Autoplay, Play
@@ -72,6 +73,7 @@ class TestHero(HeadlessTestCase):
 
     def test_without_autoplay(self) -> Script:
         """Without autoplay, the slideshow dissolves into the next game."""
+        options.autoplay = False
         game = self.game("downloaded")
         gamelist.current_game = 0
         yield Hero()
@@ -85,15 +87,49 @@ class TestHero(HeadlessTestCase):
         self.assertIsNone((yield key(pg.K_ESCAPE)))
 
     def test_not_downloaded(self) -> Script:
-        """Space on an autoplayable game that isn't downloaded dissolves."""
+        """Space on an autoplayable game that isn't downloaded downloads it first."""
         game = self.qualify(gamelist.get_current_game(), state="missing")
         yield Hero()
         yield key(pg.K_SPACE)
         yield from self.wait_for(Hero)
-        self.assertEqual(self.trace, ["Hero", "Dissolve", "Hero"])
-        self.assertIsNot(gamelist.get_current_game(), game)
-        self.assertEqual(self.unzips, [])
+        self.assertEqual(len(self.downloads), 1)
+        self.assertTrue(self.downloads[0].autoplay)
+        self.assertTrue(game.is_ready())
+        self.assertIs(self.emulators[0].game, game)
+        self.assertIsNone((yield key(pg.K_ESCAPE)))
+
+    def test_download_failed(self) -> Script:
+        """A game that failed to download for autoplay dissolves the next time."""
+        game = self.qualify(gamelist.get_current_game(), state="missing")
+        self.finish_jobs = False
+        yield Hero()
+        yield key(pg.K_SPACE)
+        yield from self.wait_for(Download)
+        self.downloads[0].finish("No carrier")
+        yield from self.wait_for(Hero)
+        self.assertTrue(game.download_failed)
+        self.assertEqual(self.errors, [])
+        gamelist.select_game(game)
+        yield key(pg.K_SPACE)
+        yield from self.wait_for(Hero)
+        self.assertEqual(self.trace[-2:], ["Dissolve", "Hero"])
+        self.assertEqual(len(self.downloads), 1)
+        self.assertIsNone((yield key(pg.K_ESCAPE)))
+
+    def test_abort_download(self) -> Script:
+        """Escape aborts downloading the game to autoplay, and stops the slideshow."""
+        game = self.qualify(gamelist.get_current_game(), state="missing")
+        self.finish_jobs = False
+        yield Hero(slideshow=True)
+        yield pg.event.Event(ADVANCE)
+        yield from self.wait_for(Download)
+        yield key(pg.K_ESCAPE)
+        hero = yield from self.wait_for(Hero)
+        self.assertEqual(self.trace, ["Hero", "CRToff", "Download", "CRTon", "Hero"])
+        self.assertTrue(self.downloads[0].cancelled.is_set())
+        self.assertFalse(game.is_downloaded())
         self.assertEqual(self.emulators, [])
+        self.assertFalse(hero.slideshow_running)
         self.assertIsNone((yield key(pg.K_ESCAPE)))
 
     def test_autoplay(self) -> Script:
@@ -170,6 +206,7 @@ class TestHero(HeadlessTestCase):
 
     def test_after_screensaver_unqualified(self) -> Script:
         """After the screensaver, a game that doesn't qualify isn't autoplayed."""
+        self.qualify(gamelist.get_current_game()).autoplay = 0
         hero = Hero(screensaver=True)
         yield hero
         self.assertFalse(hero.after_screensaver)
