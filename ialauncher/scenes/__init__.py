@@ -21,6 +21,7 @@ Scene transitions:
 - Hero > delete > Starfield
 - Hero > IDLE > Starfield
 - Hero > minus > Grid
+- Hero > plus > Droste
 - Hero > ctrl-E > Edit
 - Hero > METADATA > Hero
 - Hero > escape > quit
@@ -41,6 +42,7 @@ Scene transitions:
 - Starfield > escape > Hero
 - Starfield > escape > Grid
 - Stars > exit > Hero
+- Droste > escape > Hero
 - Any > close > quit
 """
 

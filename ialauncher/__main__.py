@@ -62,13 +62,13 @@ def launch() -> None:
         "--warp",
         type=float,
         metavar="N",
-        help=f"Screensaver warp speed (default {options.warp:.1f})",
+        help=f"Warp (default {options.warp:.1f})",
     )
     parser.add_argument(
         "--density",
         type=int,
         metavar="N",
-        help=f"Screensaver density (default {options.density})",
+        help=f"Density (default {options.density})",
     )
     parser.add_argument(
         "--mtbc",

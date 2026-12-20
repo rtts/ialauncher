@@ -13,6 +13,7 @@ from ialauncher.gamelist import gamelist
 from ialauncher.scenes import snake
 from ialauncher.scenes.browse import IDLE
 from ialauncher.scenes.dissolve import Dissolve
+from ialauncher.scenes.droste import Droste
 from ialauncher.scenes.edit import Edit
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
@@ -209,6 +210,10 @@ class TestHero(HeadlessTestCase):
         """Hero > minus > Grid."""
         yield from self.expect(Hero(), key(pg.K_MINUS))
 
+    def test_plus(self) -> Script:
+        """Hero > plus > Droste."""
+        yield from self.expect(Hero(), key(pg.K_PLUS))
+
     def test_metadata(self) -> Script:
         """Hero > METADATA > Hero."""
         yield from self.expect(Hero(), self.change_metadata)
@@ -314,6 +319,18 @@ class TestEdit(HeadlessTestCase):
     def test_metadata(self) -> Script:
         """Edit > METADATA > Edit."""
         yield from self.expect(Edit(), self.change_metadata)
+
+
+class TestDroste(HeadlessTestCase):
+    """The transition from Droste."""
+
+    loaded = True
+
+    def test_escape(self) -> Script:
+        """Droste > escape > Hero."""
+        game = self.game()
+        game.load_titlescreen()
+        yield from self.expect(Droste(game, Hero()), key(pg.K_ESCAPE))
 
 
 class TestAny(HeadlessTestCase):

@@ -50,7 +50,6 @@ class TestHero(HeadlessTestCase):
         yield hero
         for k in (pg.K_TAB, pg.K_BACKSPACE, pg.K_LGUI, pg.K_RGUI, pg.K_F15):
             yield key(k)
-        yield key(pg.K_PLUS, unicode="+")
         self.assertTrue(hero.slideshow_running)
         yield key(pg.K_RIGHT)
         self.assertFalse(hero.slideshow_running)

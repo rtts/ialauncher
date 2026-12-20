@@ -11,7 +11,7 @@ from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.utils import find_emulator, letterbox, sharp_scale
 
-from . import GRID_LARGER, grid
+from . import GRID_LARGER, GRID_SMALLER, droste, grid
 from .browse import ARROW_KEYS, Browse
 from .crt import CRToff, CRTon
 from .dissolve import Dissolve
@@ -141,9 +141,12 @@ class Hero(Browse):
 
     @override
     def navigate(self, event: pg.event.Event) -> NextScene:
-        """Zoom out, start the game, advance the slideshow, or move to another game."""
+        """Zoom, start the game, advance the slideshow, or move to another game."""
         if event.key in GRID_LARGER:
             return grid.Grid()
+        if event.key in GRID_SMALLER:
+            game = gamelist.get_current_game()
+            return droste.Droste(game, self) if game and game.thumbnails else None
         if event.key == pg.K_RETURN:
             return self.play(event.mod)
         if event.key == pg.K_SPACE:
