@@ -14,6 +14,7 @@ import pygame as pg
 
 from ialauncher import audio, options
 from ialauncher.game import user_agent
+from ialauncher.gamelist import gamelist
 from ialauncher.utils import tls_context
 
 SECTOR = 2352
@@ -199,14 +200,16 @@ class Jukebox(Thread):
         self.lock = Lock()
 
     def cds(self) -> list[CD]:
-        """Return the CDs beneath the games directory that have playable tracks."""
+        """Return playable CDs."""
         games_dir = options.games_dir
         if games_dir is None:
             return []
+        excluded = {game.identifier for game in gamelist.all_games if not game.jukebox}
         cds = [
-            CD(path, path.relative_to(games_dir).parts[0])
+            CD(path, identifier)
             for path in games_dir.glob("*/**/*")
             if path.suffix.lower() == ".cue"
+            and (identifier := path.relative_to(games_dir).parts[0]) not in excluded
         ]
         return [cd for cd in cds if cd.playlist]
 
