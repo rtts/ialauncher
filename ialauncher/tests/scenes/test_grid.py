@@ -6,6 +6,7 @@ import pygame as pg
 
 from ialauncher import engine
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import play
 from ialauncher.scenes.grid import Grid
 from ialauncher.tests.support import HeadlessTestCase, Script, click, key
 
@@ -49,6 +50,34 @@ class TestGrid(HeadlessTestCase):
         self.assertIs((yield from self.wait_for(Grid)), grid)
         self.assertEqual(len(self.emulators), 1)
         self.assertEqual(self.trace, ["Grid", "Download", "Unzip", "Play", "Grid"])
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_space(self) -> Script:
+        """Space only autoplays with the menu open, and the timer stops the game."""
+        game = self.qualify(gamelist.get_current_game())
+        timers = []
+
+        def timer(seconds: float, stop: object) -> mock.Mock:
+            timers.append((seconds, stop))
+            return mock.Mock()
+
+        self.enterContext(mock.patch.object(play, "Timer", timer))
+        grid = Grid()
+        yield grid
+        yield key(pg.K_SPACE)
+        self.assertEqual(self.trace, ["Grid"])
+        _, cell = next(grid.cells())
+        yield click(cell.center, pg.BUTTON_RIGHT)
+        if grid.menu is None:
+            self.fail("No menu")
+        self.assertEqual(grid.menu.labels[0], "Autoplay game")
+        yield key(pg.K_SPACE)
+        self.assertIs((yield from self.wait_for(Grid)), grid)
+        self.assertEqual(self.trace, ["Grid", "Download", "Unzip", "Autoplay", "Grid"])
+        self.assertTrue(self.emulators[0].autoplay)
+        [(seconds, stop)] = timers
+        self.assertEqual(seconds, game.autoplay)
+        self.assertEqual(stop, self.emulators[0].stop)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_ctrl_a_ctrl_r(self) -> Script:

@@ -31,7 +31,7 @@ class Gamelist:
         self.all_games: list[Game] = []
         self.ready_games = self.all_games  # The games to be shown, pre-filter
         self.games = self.all_games  # The games to be shown, post-filter
-        self.ready: bool | None = None
+        self.ready = False
         self.current_game = 0
         self.current_identifier = ""
         self.query = ""
@@ -85,17 +85,17 @@ class Gamelist:
     def show_game(self, game: Game) -> None:
         """Show all games, without any filter, and select the given game."""
         self.query = ""
-        self.show_ready(ready=None)
+        self.show_ready(ready=False)
         self.current_game = self.games.index(game)
 
-    def show_ready(self, *, ready: bool | None) -> None:
-        """Show only the games that are (not) ready to play, or all games (None).
+    def show_ready(self, *, ready: bool) -> None:
+        """Show only the games that are ready to play, or all games.
 
-        If no game is (not) ready, show all games. Keep the filter, even
-        if no ready game matches it.
+        If no game is ready, show all games. Keep the filter, even if no
+        ready game matches it.
         """
-        ready_games = [g for g in self.all_games if g.is_ready() == ready]
-        self.ready = ready if ready_games else None
+        ready_games = [g for g in self.all_games if g.is_ready()] if ready else []
+        self.ready = bool(ready_games)
         self.ready_games = ready_games or self.all_games
         self.show(self.matching(self.query))
 

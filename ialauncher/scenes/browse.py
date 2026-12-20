@@ -34,8 +34,7 @@ IDLE = pg.event.custom_type()
 INPUT_EVENTS = {pg.KEYDOWN, pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEWHEEL}
 MESSAGE_EXPIRED = pg.event.custom_type()
 MESSAGE_TIMEOUT = 1000
-READY_MESSAGES = {None: "All", True: "Favorites", False: "Least favorites"}
-NEXT_READY = {None: True, True: False, False: None}
+READY_MESSAGES = {False: "All", True: "Favorites"}
 
 
 class Browse(Scene):
@@ -115,8 +114,8 @@ class Browse(Scene):
             self.dot_phase = 0
             pg.time.set_timer(BLINK, BLINK_INTERVAL if blinking else 0)
 
-    def show_ready(self, *, ready: bool | None) -> None:
-        """Show only the games that are (not) ready to play, or all games (None)."""
+    def show_ready(self, *, ready: bool) -> None:
+        """Show only the games that are ready to play, or all games."""
         gamelist.show_ready(ready=ready)
         self.reshow()
 
@@ -200,7 +199,6 @@ class Browse(Scene):
         Keys shared among subclasses:
         - Plus: zoom in
         - Minus: zoom out
-        - Space: start slideshow
         - Tab: toggle "favorites"
         - Any character: append to filter query
         - Backspace: end filtering
@@ -227,7 +225,7 @@ class Browse(Scene):
         if event.key == pg.K_BACKSPACE:
             self.clear_filter()
         elif event.key == pg.K_TAB:
-            self.show_ready(ready=NEXT_READY[gamelist.ready])
+            self.show_ready(ready=not gamelist.ready)
             self.show_message(READY_MESSAGES[gamelist.ready])
         next_scene = self.navigate(event)
         if event.key in ARROW_KEYS:

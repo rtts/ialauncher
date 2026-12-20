@@ -13,7 +13,13 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import ASPECT_RATIO, grid_margin, letterbox, sharp_scale
+from ialauncher.utils import (
+    ASPECT_RATIO,
+    find_emulator,
+    grid_margin,
+    letterbox,
+    sharp_scale,
+)
 
 from . import (
     BLACK,
@@ -26,7 +32,10 @@ from . import (
     snake,
 )
 from .browse import Browse
+from .download import Download
+from .play import Autoplay
 from .stars import Stars
+from .unzip import Unzip
 
 GRID_SCROLLS = {
     pg.K_RIGHT: (0, 1),
@@ -38,10 +47,11 @@ MIN_COLS = 2
 MOUSE_EXPIRED = pg.event.custom_type()
 MOUSE_TIMEOUT = 1000
 MENU_ITEMS = [
-    ("Start game", "Enter", 0),
-    ("Reset game state", "Shift-Enter", pg.KMOD_SHIFT),
-    ("DOSBox prompt", "Alt-Enter", pg.KMOD_ALT),
-    ("{} favorites", "Ctrl-Enter", pg.KMOD_CTRL),  # Add to/Remove from
+    ("Autoplay game", "Space", pg.K_SPACE, 0),
+    ("Play game", "Enter", pg.K_RETURN, 0),
+    ("Reset game", "Shift-Enter", pg.K_RETURN, pg.KMOD_SHIFT),
+    ("{} favorites", "Ctrl-Enter", pg.K_RETURN, pg.KMOD_CTRL),  # Add to/Remove from
+    ("DOSBox prompt", "Alt-Enter", pg.K_RETURN, pg.KMOD_ALT),
 ]
 
 
@@ -88,10 +98,27 @@ class Grid(Browse):
         elif event.type == MOUSE_EXPIRED:
             self.skip_frame = True
         if menu := self.menu:
-            mod = menu.choice(event)
+            choice = menu.choice(event)
             if self.handle_menu(menu, event):
-                return None if mod is None else self.play(mod)
+                return None if choice is None else self.choose(*choice)
         return super().handle(event)
+
+    def choose(self, key: int, mod: int) -> NextScene:
+        """Autoplay the current game with Space, or play it with Enter and mod."""
+        if key == pg.K_SPACE:
+            return self.autoplay()
+        return self.play(mod)
+
+    def autoplay(self) -> NextScene:
+        """Download the current game if needed, and autoplay it alongside the grid."""
+        game = gamelist.get_current_game()
+        if game is None or not Autoplay.qualifies(game):
+            return None
+        if game.is_running() or not find_emulator(game):
+            return None
+        autoplay = Autoplay(game, self, wait=False)
+        unzip = Unzip(game, autoplay, quiet=True)
+        return Download(game, unzip, autoplay=True, aborted=self)
 
     @override
     def intercept(self, event: pg.event.Event) -> bool:
@@ -271,6 +298,7 @@ class Grid(Browse):
             if event.type == pg.MOUSEBUTTONDOWN and event.button == pg.BUTTON_LEFT:
                 return True
             return event.type == pg.KEYDOWN and event.key in (
+                pg.K_SPACE,
                 pg.K_RETURN,
                 pg.K_ESCAPE,
             )
@@ -310,10 +338,7 @@ class Grid(Browse):
 
     @override
     def navigate(self, event: pg.event.Event) -> NextScene:
-        """Zoom, scroll, or jump to a random game in Hero, depending on the key."""
-        if event.key == pg.K_SPACE:
-            gamelist.select_game(gamelist.random_game())
-            return hero.Hero(slideshow=True)
+        """Zoom or scroll, depending on the key."""
         if event.key in GRID_LARGER:
             return self.zoom(self.cols + 1)
         if event.key in GRID_SMALLER:
@@ -403,7 +428,12 @@ class Menu:
         """Lay out the menu for the game at pos, within the bounds."""
         self.font = font
         add_or_remove = "Remove from" if game.is_ready() else "Add to"
-        self.labels = [label.format(add_or_remove) for label, _, _ in MENU_ITEMS]
+        self.items = [
+            item
+            for item in MENU_ITEMS
+            if item[2] != pg.K_SPACE or Autoplay.qualifies(game)
+        ]
+        self.labels = [label.format(add_or_remove) for label, _, _, _ in self.items]
         self.highlighted: int | None = None
         font.bold = True
         self.title = font.render(
@@ -411,11 +441,11 @@ class Menu:
         )
         font.bold = False
         labels = max(font.size(label)[0] for label in self.labels)
-        shortcuts = max(font.size(shortcut)[0] for _, shortcut, _ in MENU_ITEMS)
+        shortcuts = max(font.size(shortcut)[0] for _, shortcut, _, _ in self.items)
         self.shortcut_x = self.PADDING + labels + self.GAP
         width = max(self.PADDING + self.title.get_width(), self.shortcut_x + shortcuts)
         self.line_height = font.get_linesize() + self.PADDING
-        size = width + self.PADDING, (len(MENU_ITEMS) + 1) * self.line_height
+        size = width + self.PADDING, (len(self.items) + 1) * self.line_height
         self.rect = pg.Rect(pos, size).clamp(bounds)
 
     def row(self, item: int) -> pg.Rect:
@@ -423,18 +453,19 @@ class Menu:
         top = self.rect.top + (item + 1) * self.line_height
         return pg.Rect(self.rect.left, top, self.rect.width, self.line_height)
 
-    def choice(self, event: pg.event.Event) -> int | None:
-        """Return the modifiers of the item chosen by the event, if any."""
+    def choice(self, event: pg.event.Event) -> tuple[int, int] | None:
+        """Return the key and modifiers of the item chosen by the event, if any."""
         if event.type == pg.MOUSEBUTTONDOWN and event.button == pg.BUTTON_LEFT:
             if self.highlighted is not None:
-                return MENU_ITEMS[self.highlighted][2]
-        elif event.type == pg.KEYDOWN and event.key == pg.K_RETURN:
-            return event.mod
+                _, _, key, mod = self.items[self.highlighted]
+                return key, mod
+        elif event.type == pg.KEYDOWN and event.key in (pg.K_SPACE, pg.K_RETURN):
+            return event.key, event.mod
         return None
 
     def item_at(self, point: tuple[int, int]) -> int | None:
         """Return the menu item at the given point, or None."""
-        for item in range(len(MENU_ITEMS)):
+        for item in range(len(self.items)):
             if self.row(item).collidepoint(point):
                 return item
         return None
@@ -446,7 +477,7 @@ class Menu:
         x = self.rect.left + self.PADDING
         shortcut_x = self.rect.left + self.shortcut_x
         screen.blit(self.title, (x, self.rect.top + self.PADDING // 2))
-        for item, (_, shortcut, _) in enumerate(MENU_ITEMS):
+        for item, (_, shortcut, _, _) in enumerate(self.items):
             label = self.labels[item]
             row = self.row(item)
             color = self.FOREGROUND

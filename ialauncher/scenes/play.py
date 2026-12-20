@@ -1,5 +1,6 @@
 """The boring scene in the background while you are playing a game."""
 
+from threading import Timer
 from typing import override
 
 import pygame as pg
@@ -20,6 +21,8 @@ class Play(Blackout):
     so the grid will be shown while you're playing.
     """
 
+    autoplay = False
+
     def __init__(
         self,
         game: Game,
@@ -27,7 +30,6 @@ class Play(Blackout):
         *,
         autorun: bool = True,
         wait: bool = True,
-        autoplay: bool = False,
     ) -> None:
         """Prepare to play the game."""
         super().__init__()
@@ -35,7 +37,6 @@ class Play(Blackout):
         self.then = then
         self.autorun = autorun
         self.wait = wait
-        self.autoplay = autoplay
         self.emulator: Emulator | None = None
 
     @override
@@ -77,15 +78,15 @@ class Play(Blackout):
 
 
 class Autoplay(Play):
-    """Play the game for its autoplay seconds, and continue with the next scene.
+    """Play the game for its autoplay seconds, and continue with the next scene."""
 
-    Continue right away if the game doesn't qualify.
-    """
+    autoplay = True
 
-    def __init__(self, game: Game, then: Scene) -> None:
+    def __init__(self, game: Game, then: Scene, *, wait: bool = True) -> None:
         """Prepare to play the game."""
-        super().__init__(game, then, autoplay=True)
+        super().__init__(game, then, wait=wait)
         self.deadline = 0
+        self.timer: Timer | None = None
 
     @override
     def update(self) -> NextScene:
@@ -94,7 +95,13 @@ class Autoplay(Play):
             if not self.qualifies(self.game):
                 return self.then
             self.deadline = pg.time.get_ticks() + self.game.autoplay * 1000
-        elif (
+            next_scene = super().update()
+            if self.emulator is not None and not self.wait:
+                self.timer = Timer(self.game.autoplay, self.emulator.stop)
+                self.timer.daemon = True
+                self.timer.start()
+            return next_scene
+        if (
             self.emulator.is_alive()
             and not self.emulator.stopped
             and pg.time.get_ticks() >= self.deadline

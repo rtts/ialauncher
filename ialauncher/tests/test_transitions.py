@@ -46,6 +46,12 @@ def click_first(grid: Grid) -> Events:
     return click(cell.center)
 
 
+def menu_space(grid: Grid) -> Events:
+    """Open the menu of the first game, and press Space."""
+    _, cell = next(grid.cells())
+    return [click(cell.center, pg.BUTTON_RIGHT), *key(pg.K_SPACE)]
+
+
 def zoom_to_snake(grid: Grid) -> Events:
     """Zoom out to one column short of Snake, and then one more."""
     grid.resize(snake.SNAKE_COLS - 1)
@@ -231,8 +237,9 @@ class TestGrid(HeadlessTestCase):
         yield from self.expect(Grid(), click_first)
 
     def test_space(self) -> Script:
-        """Grid > space > Hero."""
-        yield from self.expect(Grid(), key(pg.K_SPACE))
+        """Grid > right-click, space > Download > Unzip > Autoplay > Grid."""
+        self.qualify(gamelist.get_current_game())
+        yield from self.expect(Grid(), menu_space)
 
     def test_escape(self) -> Script:
         """Grid > escape > Hero."""

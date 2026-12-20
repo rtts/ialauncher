@@ -95,11 +95,11 @@ class TestBrowse(HeadlessTestCase):
         self.assertIsNone((yield key(pg.K_ESCAPE)))
 
     def test_favorites(self) -> Script:
-        """Ctrl-Enter adds favorites, and Tab shows all, favorites or others."""
+        """Ctrl-Enter adds favorites, and Tab shows all games or favorites."""
         yield Hero()
         total = len(gamelist.games)
         yield key(pg.K_TAB)
-        self.assertIsNone(gamelist.ready)
+        self.assertFalse(gamelist.ready)
         yield text("prince")
         yield key(pg.K_RETURN, pg.KMOD_LCTRL)
         yield from self.wait_for(Hero)
@@ -114,10 +114,7 @@ class TestBrowse(HeadlessTestCase):
         self.assertEqual(shown(), favorites)
         yield key(pg.K_BACKSPACE)
         yield key(pg.K_TAB)
-        self.assertIs(gamelist.ready, False)  # noqa: FBT003
-        self.assertEqual(len(gamelist.games), total - 2)
-        yield key(pg.K_TAB)
-        self.assertIsNone(gamelist.ready)
+        self.assertFalse(gamelist.ready)
         self.assertEqual(len(gamelist.games), total)
         self.assertIsNone((yield key(pg.K_ESCAPE)))
 

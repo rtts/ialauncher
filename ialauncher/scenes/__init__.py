@@ -26,7 +26,7 @@ Scene transitions:
 - Hero > escape > quit
 - Grid > click > Download > Unzip > Play > Grid
 - Grid > ctrl-click > Download > Unzip > Grid
-- Grid > space > Hero
+- Grid > right-click, space > Download > Unzip > Autoplay > Grid
 - Grid > escape > Hero
 - Grid > plus > Hero
 - Grid > METADATA > Hero

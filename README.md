@@ -50,17 +50,14 @@ which already includes all of the above!
 Special Keys
 ------------
 
-- Space: start slideshow
-- Arrow keys: navigate through the games list
-- A-Z: start filtering
-- Backspace: clear the filter
-- Enter or click: launch the game
-- Shift-Enter: reset game state before starting game
-- Alt-Enter: open DOSBox without starting the game
-- Ctrl-Enter: toggle whether the selected game is one of your favorites
-- Tab: toggle between showing all games and only your favorites
+- Arrow keys: navigate
 - Minus: zoom out
 - Plus: zoom in
+- Space: autoplay game
+- Enter: play game
+- A-Z: start filtering
+- Backspace: clear the filter
+- Tab: Toggle favorites
 - Esc: quit
 
 During gameplay, you should also be familiar with the [DOSBox Special
