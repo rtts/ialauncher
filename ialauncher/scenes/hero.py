@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 ADVANCE = pg.event.custom_type()
+AFTERGLOW = 2000
 SLIDESHOW_KEYS = {pg.K_SPACE, pg.K_RETURN} | ARROW_KEYS | GRID_LARGER
 TIMED_KEYS: dict[int, type[Autoplay | Record]] = {pg.K_a: Autoplay, pg.K_r: Record}
 
@@ -32,8 +33,7 @@ class Hero(Browse):
     """A single title screen, full size, with an optional slideshow.
 
     After the screensaver collides with a star, show the title screen
-    for --slideshow seconds, then autoplay the game, and show the next
-    screensaver.
+    for a moment, then autoplay the game, and show the next screensaver.
 
     With the slideshow enabled, do the same without the screensaver.
     """
@@ -115,11 +115,13 @@ class Hero(Browse):
     def set_slideshow(self, *, enabled: bool) -> None:
         """Start or stop the slideshow and the accompanying blinker.
 
-        The timer also runs once after the screensaver, even without the
-        slideshow.
+        After the screensaver, the timer runs once for a moment instead,
+        even without the slideshow.
         """
         self.slideshow_running = enabled and options.slideshow > 0
-        if self.slideshow_running or self.after_screensaver:
+        if self.after_screensaver:
+            pg.time.set_timer(ADVANCE, AFTERGLOW)
+        elif self.slideshow_running:
             pg.time.set_timer(ADVANCE, max(1, options.slideshow * 1000))
         else:
             pg.time.set_timer(ADVANCE, 0)

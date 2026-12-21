@@ -1,11 +1,8 @@
-"""Title screens made of title screens."""
+"""Title screens made of title screens - interactive edition."""
 
 import math
 import time
-from collections import defaultdict
-from collections.abc import Callable, Iterator
-from functools import cache, lru_cache
-from itertools import product
+from collections.abc import Iterator
 from typing import override
 
 import pygame as pg
@@ -15,17 +12,14 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import letterbox, sharp_scale
+from ialauncher.scenes import BLACK, GRID_LARGER, GRID_SMALLER, Scene
+from ialauncher.utils import letterbox
 
-from . import BLACK, GRID_LARGER, GRID_SMALLER, Scene
-
-type Color = tuple[int, int, int]
+from .library import ROWS, get_library, title
+from .tiles import BUDGET, Tiled, draw_part, run
 
 PAN_SPEED = 0.5
 LOOKAHEAD = 2
-BUDGET = 0.004
-ROWS = 16
-CELL = 32
 CHILDREN = 9
 ANCESTORS = 4
 MOVES = (
@@ -211,7 +205,7 @@ class Droste(Scene):
         return events
 
 
-class Layer:
+class Layer(Tiled):
     """A title screen whose pixels are the best matching title screens."""
 
     def __init__(self, game: Game, center: Game | None = None) -> None:
@@ -356,31 +350,6 @@ class Layer:
         image.set_alpha(round(255 * level))
         screen.blit(image, visible)
 
-    def draw_tiles(
-        self,
-        target: pg.Surface,
-        rect: pg.Rect,
-        origin: Point,
-        scale: Point,
-        scaled: dict[tuple[Game, tuple[int, int]], pg.Surface | None] | None = None,
-    ) -> None:
-        """Draw the title screens of the visible pixels."""
-        width, height = self.size
-        xs = edges(origin[0], scale[0], rect.left, rect.right, width)
-        ys = edges(origin[1], scale[1], rect.top, rect.bottom, height)
-        scaled = {} if scaled is None else scaled
-        blits = []
-        for v, top, bottom in ys:
-            row = v * width
-            for u, left, right in xs:
-                game = self.tiles[row + u]
-                key = game, (right - left, bottom - top)
-                if key not in scaled:
-                    scaled[key] = thumbnail(game, key[1])
-                if image := scaled[key]:
-                    blits.append((image, (left, top)))
-        target.blits(blits, doreturn=False)
-
 
 def locate(layer: Layer, point: Point) -> tuple[Layer, Point]:
     """Return the layer at the same depth that has the point, and the point there."""
@@ -391,144 +360,11 @@ def locate(layer: Layer, point: Point) -> tuple[Layer, Point]:
     return above.descend(point)
 
 
-class Library:
-    """The games to match colors with."""
-
-    def __init__(self, games: tuple[Game, ...]) -> None:
-        """Sort the games by color, and note the colors of their center pixels."""
-        self.games = games
-        self.match = matcher(games)
-        self.tiles: dict[Game, list[Game]] = {}
-        self.centers = {game: center_color(game) for game in games}
-
-    def match_tiles(self, game: Game) -> Iterator[None]:
-        """Match each pixel of the game's title screen, a band of rows at a time."""
-        if game in self.tiles:
-            return
-        image = title(game)
-        rgb = pg.image.tobytes(image, "RGB")
-        band = image.get_width() * 3 * ROWS
-        tiles: list[Game] = []
-        for start in range(0, len(rgb), band):
-            end = min(len(rgb), start + band)
-            tiles.extend(
-                self.match((rgb[i], rgb[i + 1], rgb[i + 2]))
-                for i in range(start, end, 3)
-            )
-            yield
-        self.tiles[game] = tiles
-
-    def parent(self, game: Game) -> Game:
-        """Return the game whose center pixel is nearest to the game in color."""
-        color = game.color or BLACK
-        return min(self.games, key=lambda g: distance(self.centers[g], color))
-
-
-@lru_cache(maxsize=1)
-def get_library(games: tuple[Game, ...]) -> Library:
-    """Return the library of the games, until the games change."""
-    return Library(games)
-
-
-def run(job: Iterator[None], deadline: float) -> bool:
-    """Run the job until it's done or the deadline passes, and return whether done."""
-    return all(time.perf_counter() < deadline for _ in job)
-
-
 def focus(center: int, length: int) -> float:
     """Return the point that stays put while zooming in from all pixels to center."""
     return center * length / (length - 1) if length > 1 else 0
 
 
-def edges(
-    origin: float, scale: float, start: int, end: int, length: int
-) -> list[tuple[int, int, int]]:
-    """Return each visible pixel along an axis, with its screen edges."""
-    first = max(0, math.floor((start - origin) / scale))
-    last = min(length, math.ceil((end - origin) / scale))
-    positions = [round(origin + i * scale) for i in range(first, last + 1)]
-    return [
-        (i, positions[n], positions[n + 1])
-        for n, i in enumerate(range(first, last))
-        if positions[n + 1] > positions[n]
-    ]
-
-
 def sign(number: int) -> int:
     """Return -1, 0 or 1, for a negative, zero or positive number."""
     return (number > 0) - (number < 0)
-
-
-def draw_part(
-    target: pg.Surface, image: pg.Surface, box: pg.Rect, visible: pg.Rect
-) -> None:
-    """Draw the image scaled to the box, but only the part that's visible."""
-    visible = box.clip(visible)
-    if not visible:
-        return
-    width, height = image.get_size()
-    left = min(width - 1, (visible.left - box.left) * width // box.width)
-    top = min(height - 1, (visible.top - box.top) * height // box.height)
-    right = -(-(visible.right - box.left) * width // box.width)
-    bottom = -(-(visible.bottom - box.top) * height // box.height)
-    right, bottom = max(left + 1, min(width, right)), max(top + 1, min(height, bottom))
-    part = image.subsurface(left, top, right - left, bottom - top)
-    x, y = box.left + left * box.width // width, box.top + top * box.height // height
-    size = (
-        max(1, box.left + right * box.width // width - x),
-        max(1, box.top + bottom * box.height // height - y),
-    )
-    target.blit(sharp_scale(cga.apply(part), size), (x, y))
-
-
-def title(game: Game) -> pg.Surface:
-    """Return the game's title screen at its original size."""
-    return next(iter(game.thumbnails.values()))
-
-
-def center_color(game: Game) -> Color:
-    """Return the color of the center pixel of the game's title screen."""
-    image = title(game)
-    r, g, b, _ = image.get_at((image.get_width() // 2, image.get_height() // 2))
-    return r, g, b
-
-
-def thumbnail(game: Game, size: tuple[int, int]) -> pg.Surface | None:
-    """Return the game's title screen at the given size, if loaded yet."""
-    image = game.get_titlescreen(size)
-    return None if image is None else sharp_scale(cga.apply(image), size)
-
-
-def matcher(games: tuple[Game, ...]) -> Callable[[Color], Game]:
-    """Return a function that finds the game whose color is nearest to a color."""
-    cells: defaultdict[Color, list[tuple[Color, Game]]] = defaultdict(list)
-    for game in games:
-        if game.color:
-            cells[cell(game.color)].append((game.color, game))
-    everyone = [entry for entries in cells.values() for entry in entries]
-
-    @cache
-    def match(color: Color) -> Game:
-        r, g, b = cell(color)
-        nearby = [
-            entry
-            for dr, dg, db in product((-1, 0, 1), repeat=3)
-            for entry in cells.get((r + dr, g + dg, b + db), ())
-        ]
-        best = min(nearby, key=lambda e: distance(e[0], color), default=None)
-        if best is None or distance(best[0], color) > CELL**2:
-            best = min(everyone, key=lambda e: distance(e[0], color))
-        return best[1]
-
-    return match
-
-
-def cell(color: Color) -> Color:
-    """Return the cell of a color."""
-    r, g, b = color
-    return r // CELL, g // CELL, b // CELL
-
-
-def distance(a: Color, b: Color) -> int:
-    """Return the squared distance between two colors."""
-    return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2

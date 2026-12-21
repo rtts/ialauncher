@@ -1,6 +1,7 @@
 """Every scene transition in the docstring of ialauncher.scenes."""
 
 import inspect
+import math
 import sys
 import tempfile
 import unittest
@@ -10,10 +11,11 @@ import pygame as pg
 
 from ialauncher import config, options, scenes
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import hero as hero_module
 from ialauncher.scenes import snake
 from ialauncher.scenes.browse import IDLE
 from ialauncher.scenes.dissolve import Dissolve
-from ialauncher.scenes.droste import Droste
+from ialauncher.scenes.droste import Droste, Flight
 from ialauncher.scenes.edit import Edit
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
@@ -21,6 +23,7 @@ from ialauncher.scenes.install import Install
 from ialauncher.scenes.loading import Loading
 from ialauncher.scenes.starfield import Starfield, depth_at
 from ialauncher.scenes.stars import Stars
+from ialauncher.utils import letterbox
 
 from .support import Events, HeadlessTestCase, Script, click, key
 
@@ -31,6 +34,18 @@ def collide(starfield: Starfield) -> Events:
     star.game = gamelist.games[1]
     star.z = depth_at(starfield.screen.get_height(), starfield.zoom)
     starfield.stars.append(star)
+    return None
+
+
+def fly(starfield: Starfield) -> Events:
+    """Add a star that collides right away, with its flight planned."""
+    collide(starfield)
+    star = starfield.stars[-1]
+    for game in gamelist.games:
+        game.load_titlescreen()
+    flight = Flight(star.game, letterbox(starfield.screen.get_rect()).size)
+    flight.prepare(math.inf)
+    starfield.flights.append((star, flight))
     return None
 
 
@@ -194,7 +209,7 @@ class TestHero(HeadlessTestCase):
 
     def test_after_screensaver(self) -> Script:
         """Hero > CRToff > Download > Unzip > Autoplay > Starfield."""
-        options.slideshow = 0
+        self.enterContext(mock.patch.object(hero_module, "AFTERGLOW", 1))
         self.qualify(gamelist.get_current_game())
         yield from self.expect(Hero(screensaver=True))
 
@@ -289,6 +304,10 @@ class TestScreensaver(HeadlessTestCase):
     def test_collision(self) -> Script:
         """Starfield > collision > Hero."""
         yield from self.expect(Starfield(Hero()), collide)
+
+    def test_flight(self) -> Script:
+        """Starfield > collision > Wormhole > Hero."""
+        yield from self.expect(Starfield(Hero()), fly)
 
     def test_steer(self) -> Script:
         """Starfield > steer > Fadein > Hero."""

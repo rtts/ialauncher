@@ -3,6 +3,7 @@
 import bisect
 import math
 import random
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
 
@@ -13,9 +14,9 @@ from ialauncher.cd import Jukebox
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import ASPECT_RATIO, sharp_scale
+from ialauncher.utils import ASPECT_RATIO, letterbox, sharp_scale
 
-from . import BLACK, WHITE, Scene, hero
+from . import BLACK, WHITE, Scene, droste, hero
 from .fade import Fadein
 
 if TYPE_CHECKING:
@@ -71,6 +72,8 @@ class Starfield(Scene):
         self.jukebox = Jukebox()
         self.then: NextScene = None
         self.turn_x = self.turn_y = 0.0
+        self.flights: list[tuple[Star, droste.Flight]] = []
+        self.candidates: list[Star] = []
 
     @override
     def start(self) -> NextScene:
@@ -165,7 +168,39 @@ class Starfield(Scene):
 
         self.distance += step
         self.replenish(stars)
+        self.plan()
         return None
+
+    @property
+    def growth(self) -> float:
+        """Return how many times per frame a colliding star doubles in size."""
+        height = self.screen.get_height()
+        z = depth_at(height, self.zoom)
+        return self.zoom * self.step / (z * z * height * math.log(2))
+
+    def plan(self) -> None:
+        """Plan flights into colliding stars, which then show the outermost game."""
+        if gamelist.loader and gamelist.loader.is_alive():
+            return
+        size = letterbox(self.screen.get_rect()).size
+        self.flights += [
+            (star, droste.Flight(star.game, size))
+            for star in self.candidates
+            if star.game.thumbnails and star.game.color
+        ]
+        self.candidates = []
+        self.flights = [
+            (star, flight)
+            for star, flight in self.flights
+            if any(other is star for other in self.stars)
+        ]
+        self.flights.sort(key=lambda pair: pair[0].z)
+        deadline = time.perf_counter() + droste.BUDGET
+        for star, flight in self.flights:
+            flight.prepare(deadline)
+            if flight.ready and star.game is not flight.outer:
+                star.game = flight.outer
+                star.size = 0
 
     def replenish(self, stars: list[Star]) -> None:
         """Replace the stars that left, and now and then add an axial or center star."""
@@ -181,7 +216,7 @@ class Starfield(Scene):
         if event.type != pg.KEYDOWN:
             return None
         if event.key == pg.K_SPACE:
-            self.add_center_star()
+            self.add_center_star(0.75)
             return None
         return self.referrer if event.key == pg.K_ESCAPE else None
 
@@ -217,9 +252,13 @@ class Starfield(Scene):
 
     def collide(self, hit: Star) -> tuple[pg.Surface, tuple[float, float]]:
         """Return the star that hit at the size of the collision, and continue after."""
-        gamelist.select_game(hit.game)
+        flight = next((f for s, f in self.flights if s is hit and f.ready), None)
+        gamelist.select_game(flight.game if flight else hit.game)
         then = hero.Hero(screensaver=True)
-        self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
+        if flight:
+            self.then = droste.Wormhole(flight, self.growth, then)
+        else:
+            self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
         center_x, center_y = self.screen.get_rect().center
         height = self.screen.get_height()
         width = round(height * ASPECT_RATIO)
@@ -228,11 +267,11 @@ class Starfield(Scene):
         top = center_y - height // 2 + hit.y * scale
         return self.image(hit.game, width, height), (left, top)
 
-    def add_center_star(self) -> None:
-        """Add a star in the exact center."""
+    def add_center_star(self, depth: float = 1) -> None:
+        """Add a star in the exact center, at most at the depth."""
         collision_z = depth_at(self.screen.get_height(), self.zoom)
-        frames = int((1 - collision_z) // self.step) if self.step else 0
-        z = collision_z + frames * self.step if self.step else 1
+        frames = int((depth - collision_z) // self.step) if self.step else 0
+        z = collision_z + frames * self.step if self.step else depth
         star = self.star(z, center=True)
         bisect.insort(self.stars, star, key=lambda star: -star.z)
 
@@ -260,7 +299,11 @@ class Starfield(Scene):
             glow = self.plasma(x / height, y / height, self.distance + z)
             if random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
                 break
-        return Star(x, y, z, game, size=1, width=1, image=self.image(game, 1, 1))
+        star = Star(x, y, z, game, size=1, width=1, image=self.image(game, 1, 1))
+        collision_z = depth_at(height, self.zoom)
+        if (center or axial) and covers_center(x, y, collision_z, self.zoom):
+            self.candidates.append(star)
+        return star
 
     def image(self, game: Game, width: int, height: int) -> pg.Surface:
         """Return the game's title screen as a star of the given width and height.
