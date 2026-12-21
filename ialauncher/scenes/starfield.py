@@ -16,7 +16,7 @@ from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.utils import ASPECT_RATIO, letterbox, sharp_scale
 
-from . import BLACK, WHITE, Scene, droste, hero
+from . import BLACK, WARP_KEYS, WHITE, Scene, accelerate, droste, hero
 from .fade import Fadein
 
 if TYPE_CHECKING:
@@ -35,8 +35,6 @@ RAMP_UP = 3
 RAMP_DOWN = 1
 SETTLED = 0.001
 RATE = 300
-THROTTLE = 2
-CRAWL = 0.1
 AXIAL_DENSITY = 1e-6
 AXIAL_WIDTH = 3
 
@@ -131,7 +129,8 @@ class Starfield(Scene):
         half = step / 2
         collision_z = depth_at(height, zoom) + half
         self.steer()
-        self.accelerate()
+        keys = pg.key.get_pressed()
+        accelerate(sum(keys[key] * sign for key, sign in WARP_KEYS.items()), 1 / FPS)
         hit = None
         stars = []
         blits = []
@@ -232,13 +231,6 @@ class Starfield(Scene):
             for star in self.stars:
                 star.x += dx * star.z
                 star.y += dy * star.z
-
-    def accelerate(self) -> None:
-        """Multiply the warp plus CRAWL with A and Z."""
-        keys = pg.key.get_pressed()
-        if throttle := keys[pg.K_a] - keys[pg.K_z]:
-            factor = math.exp(THROTTLE * throttle / FPS)
-            options.warp = max(0, (options.warp + CRAWL) * factor - CRAWL)
 
     @property
     def step(self) -> float:

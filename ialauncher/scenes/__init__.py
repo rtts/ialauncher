@@ -47,13 +47,14 @@ Scene transitions:
 - Any > close > quit
 """
 
+import math
 from collections.abc import Sequence
 from pathlib import Path
 from typing import override
 
 import pygame as pg
 
-from ialauncher import engine, vga
+from ialauncher import engine, options, vga
 from ialauncher.cheats import cheat
 from ialauncher.engine import NextScene
 from ialauncher.gamelist import LOADING_FAILED
@@ -73,6 +74,9 @@ LIGHT_GRAY = (170, 170, 170)
 GRID_LARGER = {pg.K_MINUS, pg.K_KP_MINUS}
 GRID_SMALLER = {pg.K_PLUS, pg.K_EQUALS, pg.K_KP_PLUS}
 CHECK_INTERVAL = 100  # milliseconds
+THROTTLE = 2
+CRAWL = 0.1
+WARP_KEYS = {pg.K_a: 1, pg.K_z: -1}
 FONT_FAMILY = "dejavusans,liberationsans,arial,helvetica,sans"
 
 
@@ -236,6 +240,13 @@ def popup(
         write(left + 2, row, text.ljust(columns), (color, background))
     write(left, top + height - 1, f"└{line}┘", colors)
     return left + 2, top + 1
+
+
+def accelerate(throttle: int, seconds: float) -> None:
+    """Multiply the warp plus CRAWL by e to the THROTTLE per second, or divide."""
+    if throttle:
+        factor = math.exp(THROTTLE * throttle * seconds)
+        options.warp = max(0, (options.warp + CRAWL) * factor - CRAWL)
 
 
 # Close your eyes!

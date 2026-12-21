@@ -12,13 +12,20 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.scenes import BLACK, GRID_LARGER, GRID_SMALLER, Scene
+from ialauncher.scenes import (
+    BLACK,
+    GRID_LARGER,
+    GRID_SMALLER,
+    WARP_KEYS,
+    Scene,
+    accelerate,
+)
 from ialauncher.utils import letterbox
 
 from .library import ROWS, get_library, title
 from .tiles import BUDGET, Tiled, draw_part, run
 
-PAN_SPEED = 0.5
+PAN_SPEED = 0.25
 LOOKAHEAD = 2
 CHILDREN = 9
 ANCESTORS = 4
@@ -48,7 +55,7 @@ class Droste(Scene):
         width, height = self.base.size
         self.anchor = focus(width // 2, width), focus(height // 2, height)
         self.pin = self.anchor[0] / width, self.anchor[1] / height
-        self.region = 1.0, 1.0
+        self.zoom = 1.0
         self.held: set[int] = set()
         self.kept: set[Layer] = set()
         self.pending = False
@@ -66,14 +73,24 @@ class Droste(Scene):
     @property
     def velocity(self) -> tuple[int, int, int]:
         """Return the direction of the held keys: across, down, and in."""
-        moves = [MOVES[key] for key in self.held]
+        moves = [MOVES[key] for key in self.held if key in MOVES]
         x, y, z = (sign(sum(move[axis] for move in moves)) for axis in range(3))
         return x, y, z
 
     @property
+    def throttle(self) -> int:
+        """Return the direction of the held warp keys."""
+        return sum(WARP_KEYS.get(key, 0) for key in self.held)
+
+    @property
+    def region(self) -> tuple[float, float]:
+        """Return the size of the base on screen, in screens across and down."""
+        return self.zoom, self.zoom**self.base.stretch
+
+    @property
     def level(self) -> float:
         """Return how many times the base layer was doubled in size."""
-        return math.log2(self.region[0])
+        return math.log2(self.zoom)
 
     @override
     def update(self) -> NextScene:
@@ -87,34 +104,31 @@ class Droste(Scene):
         return None
 
     def move(self, seconds: float) -> None:
-        """Pan and zoom in the direction of the held keys."""
+        """Change the warp, then pan and zoom in the direction of the held keys."""
+        accelerate(self.throttle, seconds)
         x, y, z = self.velocity
         width, height = self.base.size
-        screens = seconds * PAN_SPEED
+        screens = seconds * PAN_SPEED * options.warp
+        region_x, region_y = self.region
         self.anchor = (
-            self.anchor[0] + x * screens * width / self.region[0],
-            self.anchor[1] + y * screens * height / self.region[1],
+            self.anchor[0] + x * screens * width / region_x,
+            self.anchor[1] + y * screens * height / region_y,
         )
-        levels = z * seconds * options.warp
-        self.region = (
-            self.region[0] * 2**levels,
-            self.region[1] * 2 ** (levels * self.base.stretch),
-        )
+        self.zoom *= 2 ** (z * seconds * options.warp)
         self.settle()
 
     def settle(self) -> None:
         """Make the base the layer under the pin whose pixels fit the screen."""
         while True:
             self.base, self.anchor = locate(self.base, self.anchor)
-            (width, height), (region_x, region_y) = self.base.size, self.region
-            if region_x >= width:
+            width = self.base.size[0]
+            if self.zoom >= width:
                 self.base, self.anchor = self.base.descend(self.anchor)
-                self.region = region_x / width, region_y / height
+                self.zoom /= width
                 self.base.forget_ancestors(ANCESTORS)
-            elif region_x < 1:
+            elif self.zoom < 1:
                 self.base, self.anchor = self.base.ascend(self.anchor)
-                parent_width, parent_height = self.base.size
-                self.region = region_x * parent_width, region_y * parent_height
+                self.zoom *= self.base.size[0]
             else:
                 return
 
@@ -155,6 +169,7 @@ class Droste(Scene):
         """Spend this frame's budget on what's visible, and on what's next."""
         deadline = time.perf_counter() + BUDGET
         level, (x, y, z), base = self.level, self.velocity, self.base
+        lookahead = LOOKAHEAD * max(1, options.warp)
         visible = [layer for layer, _, _ in self.visible(rect)]
         done = [layer.prepare(rect, deadline, mosaic=level < 1) for layer in visible]
         self.pending = not all(done)
@@ -164,11 +179,11 @@ class Droste(Scene):
             layer.prepare(rect, deadline, mosaic=level < 1)
         parent = base.ascend(self.anchor)[0]
         kept = {*visible, *nearby, parent}
-        if z > 0 and level > math.log2(base.size[0]) - LOOKAHEAD:
+        if z > 0 and level > math.log2(base.size[0]) - lookahead:
             child = base.descend(self.anchor)[0]
             child.prepare(rect, deadline, mosaic=True)
             kept.add(child)
-        if level < LOOKAHEAD:
+        if level < lookahead:
             parent.prepare(rect, deadline, mosaic=False)
         for layer in self.kept - kept:
             layer.forget()
@@ -184,21 +199,21 @@ class Droste(Scene):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Move while plus, minus or arrows are held, and go back on Escape."""
+        """Move while plus, minus, arrows, A or Z are held, and go back on Escape."""
         if event.type == pg.KEYUP:
             self.held.discard(event.key)
         if event.type != pg.KEYDOWN:
             return None
         if event.key == pg.K_ESCAPE:
             return self.then
-        if event.key in MOVES:
+        if event.key in MOVES or event.key in WARP_KEYS:
             self.held.add(event.key)
         return None
 
     @override
     def get_events(self) -> list[pg.event.Event]:
         """Run at 60fps while moving or preparing, and sleep otherwise."""
-        if any(self.velocity) or self.pending:
+        if any(self.velocity) or self.throttle or self.pending:
             return super().get_events()
         events = [pg.event.wait()]
         self.ticks = pg.time.get_ticks()
@@ -289,7 +304,7 @@ class Layer(Tiled):
         """Render the whole mosaic at the first level, a band of rows at a time."""
         width, height = self.size
         mosaic = pg.Surface(
-            (round(2 * rect.width), round(2**self.stretch * rect.height))
+            (round(rect.width), round(2**self.stretch * rect.height / 2))
         )
         scale = mosaic.get_width() / width, mosaic.get_height() / height
         scaled: dict[tuple[Game, tuple[int, int]], pg.Surface | None] = {}

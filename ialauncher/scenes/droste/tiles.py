@@ -2,7 +2,9 @@
 
 import math
 import time
+from collections import OrderedDict
 from collections.abc import Iterator
+from functools import lru_cache
 
 import pygame as pg
 
@@ -15,11 +17,44 @@ from .library import title
 type Point = tuple[float, float]
 
 BUDGET = 0.004
+CACHE_SIZE = 8192
+CACHE_LARGEST = 64 * 64
+MISSING = object()
 
 
 def run(job: Iterator[None], deadline: float) -> bool:
     """Run the job until it's done or the deadline passes, and return whether done."""
     return all(time.perf_counter() < deadline for _ in job)
+
+
+class Thumbnails:
+    """Small scaled thumbnails that were used recently, the oldest forgotten first."""
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.images: OrderedDict[tuple[object, ...], pg.Surface | None] = OrderedDict()
+
+    def get(self, key: tuple[Game, tuple[int, int]], default: object) -> object:
+        """Return the thumbnail, made the most recent, or the default if not kept."""
+        full = *key, cga.palette
+        image = self.images.get(full, default)
+        if image is not default:
+            self.images.move_to_end(full)
+        return image
+
+    def __setitem__(
+        self, key: tuple[Game, tuple[int, int]], image: pg.Surface | None
+    ) -> None:
+        """Keep the thumbnail if it's small, and forget the oldest if too many."""
+        width, height = key[1]
+        if width * height > CACHE_LARGEST:
+            return
+        self.images[*key, cga.palette] = image
+        if len(self.images) > CACHE_SIZE:
+            self.images.popitem(last=False)
+
+
+recent = Thumbnails()
 
 
 class Tiled:
@@ -34,42 +69,51 @@ class Tiled:
         rect: pg.Rect,
         origin: Point,
         scale: Point,
-        scaled: dict[tuple[Game, tuple[int, int]], pg.Surface | None] | None = None,
+        scaled: dict[tuple[Game, tuple[int, int]], pg.Surface | None]
+        | Thumbnails
+        | None = None,
     ) -> None:
-        """Draw the title screens of the pixels in the rect, the large ones in part."""
+        """Draw the pixels' title screens in the rect, via a canvas for fast frees."""
         width, height = self.size
         xs = edges(origin[0], scale[0], rect.left, rect.right, width)
         ys = edges(origin[1], scale[1], rect.top, rect.bottom, height)
-        scaled = {} if scaled is None else scaled
+        scaled = recent if scaled is None else scaled
+        get, tiles, largest = scaled.get, self.tiles, rect.width // 4
+        canvas = pg.Surface(rect.size)
+        x, y = rect.topleft
         blits = []
+        append = blits.append
         for v, top, bottom in ys:
-            row = v * width
+            row, tall = v * width, bottom - top
             for u, left, right in xs:
-                game = self.tiles[row + u]
-                if right - left > rect.width // 4:
-                    box = pg.Rect(left, top, right - left, bottom - top)
-                    draw_part(target, title(game), box, rect)
+                game, wide = tiles[row + u], right - left
+                if wide > largest:
+                    box = pg.Rect(left - x, top - y, wide, tall)
+                    draw_part(canvas, title(game), box, canvas.get_rect())
                     continue
-                key = game, (right - left, bottom - top)
-                if key not in scaled:
-                    scaled[key] = thumbnail(game, key[1])
-                if image := scaled[key]:
-                    blits.append((image, (left, top)))
-        target.blits(blits, doreturn=False)
+                key = game, (wide, tall)
+                image = get(key, MISSING)
+                if image is MISSING:
+                    image = scaled[key] = thumbnail(game, key[1])
+                if image:
+                    append((image, (left - x, top - y)))
+        canvas.fblits(blits)
+        target.blit(canvas, rect)
 
 
+@lru_cache(maxsize=16)
 def edges(
     origin: float, scale: float, start: int, end: int, length: int
-) -> list[tuple[int, int, int]]:
+) -> tuple[tuple[int, int, int], ...]:
     """Return each visible pixel along an axis, with its screen edges."""
     first = max(0, math.floor((start - origin) / scale))
     last = min(length, math.ceil((end - origin) / scale))
     positions = [round(origin + i * scale) for i in range(first, last + 1)]
-    return [
+    return tuple(
         (i, positions[n], positions[n + 1])
         for n, i in enumerate(range(first, last))
         if positions[n + 1] > positions[n]
-    ]
+    )
 
 
 def draw_part(

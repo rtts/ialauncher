@@ -3,17 +3,20 @@
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from functools import cache, lru_cache
+from heapq import nsmallest
 from itertools import product
+from random import choice
 
 import pygame as pg
 
 from ialauncher.game import Game
-from ialauncher.scenes import BLACK
+from ialauncher.scenes import BLACK, WHITE
 
 type Color = tuple[int, int, int]
 
-ROWS = 16
+ROWS = 4
 CELL = 32
+WHITES = 7
 
 
 class Library:
@@ -44,8 +47,11 @@ class Library:
         self.tiles[game] = tiles
 
     def parent(self, game: Game) -> Game:
-        """Return the game whose center pixel is nearest to the game in color."""
+        """Return a game whose center pixel is near the game in color."""
         color = game.color or BLACK
+        near = [g for g in self.games if distance(self.centers[g], color) <= CELL**2]
+        if near:
+            return choice(near)  # noqa: S311
         return min(self.games, key=lambda g: distance(self.centers[g], color))
 
 
@@ -68,7 +74,7 @@ def center_color(game: Game) -> Color:
 
 
 def matcher(games: tuple[Game, ...]) -> Callable[[Color], Game]:
-    """Return a function that finds the game whose color is nearest to a color."""
+    """Return a function that picks a game whose color is near a color."""
     cells: defaultdict[Color, list[tuple[Color, Game]]] = defaultdict(list)
     for game in games:
         if game.color:
@@ -76,17 +82,21 @@ def matcher(games: tuple[Game, ...]) -> Callable[[Color], Game]:
     everyone = [entry for entries in cells.values() for entry in entries]
 
     @cache
-    def match(color: Color) -> Game:
+    def candidates(color: Color) -> tuple[Game, ...]:
+        if color == WHITE:
+            whites = nsmallest(WHITES, everyone, key=lambda e: distance(e[0], color))
+            return tuple(game for _, game in whites)
         r, g, b = cell(color)
-        nearby = [
-            entry
+        near = tuple(
+            game
             for dr, dg, db in product((-1, 0, 1), repeat=3)
-            for entry in cells.get((r + dr, g + dg, b + db), ())
-        ]
-        best = min(nearby, key=lambda e: distance(e[0], color), default=None)
-        if best is None or distance(best[0], color) > CELL**2:
-            best = min(everyone, key=lambda e: distance(e[0], color))
-        return best[1]
+            for near_color, game in cells.get((r + dr, g + dg, b + db), ())
+            if distance(near_color, color) <= CELL**2
+        )
+        return near or (min(everyone, key=lambda e: distance(e[0], color))[1],)
+
+    def match(color: Color) -> Game:
+        return choice(candidates(color))  # noqa: S311
 
     return match
 

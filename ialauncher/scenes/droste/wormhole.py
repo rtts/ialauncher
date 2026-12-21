@@ -47,7 +47,7 @@ class Flight:
         return sum(layer.depth for layer in self.layers)
 
     def plan(self) -> Iterator[bool]:
-        """Match the ancestors, then render keyframes up to AHEAD levels ahead."""
+        """Match the ancestors, then render the keyframes not passed, up to AHEAD."""
         library = get_library(
             tuple(g for g in gamelist.all_games if g.color and g.thumbnails)
         )
@@ -60,13 +60,15 @@ class Flight:
             for _ in library.match_tiles(game):
                 yield True
         self.layers = [Layer(g, library.tiles[g], c) for g, c in pairwise(games)]
-        size = 2 * self.size[0], 2 * self.size[1]
+        size = self.size
         start = 0.0
-        for layer in self.layers:
+        for index, layer in enumerate(self.layers):
             for level in range(math.ceil(layer.depth)):
                 while start + level > self.level + AHEAD:
                     yield False
                 for _ in layer.render(level, size):
+                    if self.keyframe() > (index, level):
+                        break
                     yield True
             start += layer.depth
 
@@ -76,15 +78,33 @@ class Flight:
             if not busy or time.perf_counter() > deadline:
                 return
 
-    def frame(self) -> pg.Surface | None:
-        """Return the frame at the current level, or None after arriving."""
+    def position(self) -> tuple[int, float]:
+        """Return the layer at the current level, and the level in that layer."""
         level = self.level
-        for layer in self.layers:
+        for index, layer in enumerate(self.layers):
             if level < layer.depth:
-                return layer.frame(level, self.size)
-            layer.keyframes.clear()
+                return index, level
             level -= layer.depth
-        return None
+        return len(self.layers), 0.0
+
+    def keyframe(self) -> tuple[int, int]:
+        """Return the layer and level of the keyframe the current frame is cut from."""
+        index, level = self.position()
+        return index, math.floor(level)
+
+    def frame(self) -> pg.Surface | None:
+        """Return the frame at the current level, rendering its keyframe if need be."""
+        index, level = self.position()
+        for layer in self.layers[:index]:
+            layer.keyframes.clear()
+        if index == len(self.layers):
+            return None
+        layer = self.layers[index]
+        if math.floor(level) not in layer.keyframes:
+            for _ in self.job:
+                if math.floor(level) in layer.keyframes:
+                    break
+        return layer.frame(level, self.size)
 
 
 class Wormhole(Scene):
@@ -162,11 +182,12 @@ class Layer(Tiled):
         self.keyframes[level] = keyframe
 
     def frame(self, level: float, size: Size) -> pg.Surface:
-        """Return the frame at the level, from the title screen or a keyframe."""
-        start = max((k for k in self.keyframes if k <= level), default=None)
-        if start is not None and level >= 1:
-            self.keyframes = {k: v for k, v in self.keyframes.items() if k >= start}
-            return self.cut(start, level, size)
+        """Return the frame at the level, cut from its keyframe."""
+        start = math.floor(level)
+        self.keyframes = {k: v for k, v in self.keyframes.items() if k >= start}
+        image = self.cut(start, level, size)
+        if level >= 1:
+            return image
         frame = pg.Surface(size)
         left, top, width, height = self.window(level)
         scale = size[0] / width, size[1] / height
@@ -178,10 +199,8 @@ class Layer(Tiled):
             round(y + self.size[1] * scale[1]) - round(y),
         )
         draw_part(frame, self.title, box, frame.get_rect())
-        if start is not None:
-            image = self.cut(start, level, size)
-            image.set_alpha(round(255 * level))
-            frame.blit(image, (0, 0))
+        image.set_alpha(round(255 * level))
+        frame.blit(image, (0, 0))
         return frame
 
     def cut(self, start: int, level: float, size: Size) -> pg.Surface:
