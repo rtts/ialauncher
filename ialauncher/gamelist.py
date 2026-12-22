@@ -1,6 +1,7 @@
 """The list of games."""
 
 import bisect
+import gc
 import itertools
 import math
 import random
@@ -233,6 +234,9 @@ class GameLoader(Thread):
     GAMES_LOADED, so that the scene draws the new thumbnails.
     If a title screen can't be loaded, it posts LOADING_FAILED
     with the traceback, and stops.
+
+    Once all are loaded, freeze them, so that the garbage collector
+    skips them instead of dropping frames.
     """
 
     def __init__(self, games: list[Game]) -> None:
@@ -255,6 +259,8 @@ class GameLoader(Thread):
                 return
             if count % BATCH_SIZE == 0 or count == len(self.games):
                 pg.event.post(pg.event.Event(GAMES_LOADED))
+        gc.collect()
+        gc.freeze()
 
     def stop(self) -> None:
         """Stop loading, and wait for the title screen being loaded."""
