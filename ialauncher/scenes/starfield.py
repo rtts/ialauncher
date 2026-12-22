@@ -26,16 +26,16 @@ SPEED = 4
 ZOOM = 3
 HEIGHT = 1024
 SHAPE = 3
-WAVES = 16
-SMALLEST = 0.05
-LARGEST = 0.5
-CONTRAST = 2
+WAVES = 7
+SMALLEST = 0.1
+LARGEST = 0.4
+CONTRAST = 2.5
 RAMP_UP = 3
 RAMP_DOWN = 1
 SETTLED = 0.001
 RATE = 300
 AXIAL_DENSITY = 1e-6
-AXIAL_WIDTH = 3
+AXIAL_WIDTH = 4
 
 
 @dataclass(slots=True)
@@ -288,7 +288,7 @@ class Starfield(Scene):
             if axial:
                 break
             glow = self.plasma(x / height, y / height, self.distance + z)
-            if random.random() < math.exp(CONTRAST * (glow - 2)):  # noqa: S311
+            if random.random() < 1 / (1 + math.exp(CONTRAST * (2 - glow))):  # noqa: S311
                 break
         star = Star(x, y, z, game, size=1, width=1, image=self.image(game, 1, 1))
         collision_z = depth_at(height, self.zoom)
@@ -345,7 +345,7 @@ class Plasma:
         self.waves = []
         for _ in range(WAVES):
             direction = [random.gauss(0, 1) for _ in range(3)]
-            wavelength = random.uniform(SMALLEST, LARGEST)  # noqa: S311
+            wavelength = SMALLEST * (LARGEST / SMALLEST) ** random.random()  # noqa: S311
             k = 2 * math.pi / (wavelength * math.hypot(*direction))
             phase = random.uniform(0, 2 * math.pi)  # noqa: S311
             self.waves.append((*(k * d for d in direction), phase))
@@ -358,7 +358,7 @@ class Plasma:
 
 def spread(half: float) -> float:
     """Return a random offset from -half to half, peaked at 0 by SHAPE."""
-    distance = half * (1 - random.random() ** (1 / (SHAPE + 1)))  # noqa: S311
+    distance = half * (1 - random.random() ** (1 / SHAPE))  # noqa: S311
     return random.choice((distance, -distance))  # noqa: S311
 
 
