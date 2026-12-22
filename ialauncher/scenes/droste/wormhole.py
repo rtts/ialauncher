@@ -131,7 +131,7 @@ class Wormhole(Scene):
         remaining = max(0, 1 - self.elapsed / self.frames)
         self.flight.level = self.flight.depth * (1 - remaining**2)
         self.flight.prepare(time.perf_counter() + BUDGET)
-        if (frame := self.flight.frame()) is None:
+        if (frame := self.flight.frame()) is None or not remaining:
             return self.then
         self.screen.blit(frame, letterbox(self.screen.get_rect()))
         return None
