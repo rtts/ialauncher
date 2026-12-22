@@ -8,7 +8,7 @@ from configparser import RawConfigParser, SectionProxy
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .game import (
+from ialauncher.game import (
     METADATA_DIR,
     downloaded_filenames,
     read_metadata_cache,

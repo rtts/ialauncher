@@ -250,4 +250,4 @@ def accelerate(throttle: int, seconds: float) -> None:
 
 
 # Close your eyes!
-from . import hero  # noqa: E402, F401
+from ialauncher.scenes import hero  # noqa: E402, F401

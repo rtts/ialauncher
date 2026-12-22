@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pygame as pg
 
-from . import options
+from ialauncher import options
 
 # Only on Windows, NO_WINDOW will have a non-zero value.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

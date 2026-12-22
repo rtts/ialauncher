@@ -8,16 +8,15 @@ from collections import Counter
 from pathlib import Path
 
 import games
-
-from . import options
-from .cleanup import cleanup
-from .config import read_games_dir, read_options
-from .emulator import has_opengl
-from .engine import run
-from .game import Game, write_metadata_cache
-from .gamelist import gamelist
-from .scenes.loading import Loading
-from .utils import show_error
+from ialauncher import options
+from ialauncher.cleanup import cleanup
+from ialauncher.config import read_games_dir, read_options
+from ialauncher.emulator import has_opengl
+from ialauncher.engine import run
+from ialauncher.game import Game, write_metadata_cache
+from ialauncher.gamelist import gamelist
+from ialauncher.scenes.loading import Loading
+from ialauncher.utils import show_error
 
 # Autoplay times left out of the histogram and the total autoplay time.
 PLACEHOLDER_AUTOPLAY_TIMES = {60, 300}

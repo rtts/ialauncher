@@ -7,9 +7,8 @@ from typing import override
 import pygame as pg
 
 from ialauncher.engine import NextScene
+from ialauncher.scenes import BLACK, Scene
 from ialauncher.utils import letterbox
-
-from . import BLACK, Scene
 
 GRID = 320, 200
 FRAMES = 60

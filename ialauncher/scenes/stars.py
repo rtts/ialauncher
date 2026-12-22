@@ -12,8 +12,7 @@ from ialauncher.emulator import (
 )
 from ialauncher.engine import NextScene
 from ialauncher.gamelist import gamelist
-
-from . import Blackout, Scene, hero
+from ialauncher.scenes import Blackout, Scene, hero
 
 
 class Stars(Blackout):

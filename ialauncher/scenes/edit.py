@@ -10,12 +10,11 @@ from ialauncher import config, vga
 from ialauncher.engine import NextScene
 from ialauncher.game import DOSBOX_DEFAULTS, NOT_APPLICABLE, Game
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import BLACK, LIGHT_GRAY
+from ialauncher.scenes.browse import IDLE
+from ialauncher.scenes.hero import Hero
+from ialauncher.scenes.play import Autoplay
 from ialauncher.utils import TEXT_MODE
-
-from . import BLACK, LIGHT_GRAY
-from .browse import IDLE
-from .hero import Hero
-from .play import Autoplay
 
 CORES = {
     "simple": {

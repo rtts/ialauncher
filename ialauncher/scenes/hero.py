@@ -9,16 +9,15 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import GRID_LARGER, GRID_SMALLER, droste, grid
+from ialauncher.scenes.browse import ARROW_KEYS, Browse
+from ialauncher.scenes.crt import CRToff, CRTon
+from ialauncher.scenes.dissolve import Dissolve
+from ialauncher.scenes.download import Download
+from ialauncher.scenes.play import Autoplay, Play
+from ialauncher.scenes.record import Record
+from ialauncher.scenes.unzip import Unzip
 from ialauncher.utils import find_emulator, letterbox, sharp_scale
-
-from . import GRID_LARGER, GRID_SMALLER, droste, grid
-from .browse import ARROW_KEYS, Browse
-from .crt import CRToff, CRTon
-from .dissolve import Dissolve
-from .download import Download
-from .play import Autoplay, Play
-from .record import Record
-from .unzip import Unzip
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -207,4 +206,4 @@ class Hero(Browse):
 
 
 # Edit is a Hero, so import it once Hero exists.
-from . import edit  # noqa: E402
+from ialauncher.scenes import edit  # noqa: E402

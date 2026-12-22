@@ -12,10 +12,9 @@ from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import BLACK, Scene
+from ialauncher.scenes.droste.library import get_library, title
+from ialauncher.scenes.droste.tiles import Tiled, draw_part, edges
 from ialauncher.utils import letterbox
-
-from .library import get_library, title
-from .tiles import Tiled, draw_part, edges
 
 type Size = tuple[int, int]
 

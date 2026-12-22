@@ -8,13 +8,21 @@ from ialauncher import options, vga
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Game, MetadataError
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import (
+    BLACK,
+    CYAN,
+    GRID_LARGER,
+    GRID_SMALLER,
+    MAGENTA,
+    Scene,
+    hero,
+    popup,
+)
+from ialauncher.scenes.download import Download
+from ialauncher.scenes.play import Autoplay
+from ialauncher.scenes.starfield import Starfield
+from ialauncher.scenes.unzip import Unzip
 from ialauncher.utils import find_emulator, show_error
-
-from . import BLACK, CYAN, GRID_LARGER, GRID_SMALLER, MAGENTA, Scene, hero, popup
-from .download import Download
-from .play import Autoplay
-from .starfield import Starfield
-from .unzip import Unzip
 
 COMMAND_KEYS = {pg.K_SPACE} | GRID_LARGER | GRID_SMALLER
 ARROW_KEYS = {pg.K_RIGHT, pg.K_LEFT, pg.K_DOWN, pg.K_UP}

@@ -6,9 +6,8 @@ from typing import override
 import pygame as pg
 
 from ialauncher.engine import NextScene
+from ialauncher.scenes import BLACK, Scene
 from ialauncher.utils import letterbox
-
-from . import BLACK, Scene
 
 STEPS = 8
 FRAMES = 2 * STEPS + 1

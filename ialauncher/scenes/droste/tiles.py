@@ -10,9 +10,8 @@ import pygame as pg
 
 from ialauncher.cga import cga
 from ialauncher.game import Game
+from ialauncher.scenes.droste.library import title
 from ialauncher.utils import sharp_scale
-
-from .library import title
 
 type Point = tuple[float, float]
 

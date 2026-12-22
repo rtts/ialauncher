@@ -2,7 +2,7 @@
 
 import pygame as pg
 
-from .cga import cga
+from ialauncher.cga import cga
 
 # fmt: off
 CHEAT_CODES: dict[str, int | None] = {

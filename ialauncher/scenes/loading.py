@@ -17,13 +17,12 @@ from ialauncher import audio
 from ialauncher.engine import NextScene
 from ialauncher.game import MetadataError, downloaded_filenames, read_metadata_cache
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import TitleScreen
+from ialauncher.scenes.dissolve import Dissolve
+from ialauncher.scenes.hero import Hero
+from ialauncher.scenes.install import Install
+from ialauncher.scenes.starfield import Starfield
 from ialauncher.utils import show_error
-
-from . import TitleScreen
-from .dissolve import Dissolve
-from .hero import Hero
-from .install import Install
-from .starfield import Starfield
 
 if TYPE_CHECKING:
     from ialauncher.game import Game

@@ -7,9 +7,8 @@ import pygame as pg
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.game import Unzip as UnzipThread
+from ialauncher.scenes import CHECK_INTERVAL, Scene
 from ialauncher.utils import show_error
-
-from . import CHECK_INTERVAL, Scene
 
 
 class Unzip(Scene):

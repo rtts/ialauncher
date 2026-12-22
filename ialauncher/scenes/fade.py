@@ -6,8 +6,7 @@ from typing import override
 import pygame as pg
 
 from ialauncher.engine import NextScene
-
-from . import BLACK, Scene
+from ialauncher.scenes import BLACK, Scene
 
 LEVELS = 63  # The brightest level of the VGA palette
 FRAMES = 60

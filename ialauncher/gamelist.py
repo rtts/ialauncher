@@ -12,8 +12,8 @@ from typing import override
 
 import pygame as pg
 
-from .game import Game
-from .watcher import MetadataWatcher
+from ialauncher.game import Game
+from ialauncher.watcher import MetadataWatcher
 
 GAMES_LOADED = pg.event.custom_type()
 LOADING_FAILED = pg.event.custom_type()

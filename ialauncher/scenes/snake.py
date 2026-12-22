@@ -14,12 +14,11 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import BLACK, Scene
 from ialauncher.utils import grid_margin, sharp_scale
 
-from . import BLACK, Scene
-
 if TYPE_CHECKING:
-    from .grid import Grid
+    from ialauncher.scenes.grid import Grid
 
 type Cell = tuple[int, int]
 

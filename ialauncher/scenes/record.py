@@ -4,8 +4,7 @@ from time import monotonic
 from typing import override
 
 from ialauncher.engine import NextScene
-
-from .play import Play
+from ialauncher.scenes.play import Play
 
 
 class Record(Play):

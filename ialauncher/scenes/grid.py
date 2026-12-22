@@ -13,15 +13,7 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.utils import (
-    ASPECT_RATIO,
-    find_emulator,
-    grid_margin,
-    letterbox,
-    sharp_scale,
-)
-
-from . import (
+from ialauncher.scenes import (
     BLACK,
     CYAN,
     FONT_FAMILY,
@@ -31,11 +23,18 @@ from . import (
     hero,
     snake,
 )
-from .browse import Browse
-from .download import Download
-from .play import Autoplay, Play
-from .stars import Stars
-from .unzip import Unzip
+from ialauncher.scenes.browse import Browse
+from ialauncher.scenes.download import Download
+from ialauncher.scenes.play import Autoplay, Play
+from ialauncher.scenes.stars import Stars
+from ialauncher.scenes.unzip import Unzip
+from ialauncher.utils import (
+    ASPECT_RATIO,
+    find_emulator,
+    grid_margin,
+    letterbox,
+    sharp_scale,
+)
 
 GRID_SCROLLS = {
     pg.K_RIGHT: (0, 1),

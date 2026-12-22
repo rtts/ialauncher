@@ -6,9 +6,8 @@ import pygame as pg
 
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
+from ialauncher.scenes import Scene, TitleScreen
 from ialauncher.utils import show_error
-
-from . import Scene, TitleScreen
 
 
 class Download(TitleScreen):

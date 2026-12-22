@@ -25,9 +25,8 @@ from zipfile import ZipFile
 import pygame as pg
 
 import games
-
-from . import __version__, config, options
-from .emulator import (
+from ialauncher import __version__, config, options
+from ialauncher.emulator import (
     NO_WINDOW,
     get_dosbox_command,
     get_dosbox_options,
@@ -35,8 +34,8 @@ from .emulator import (
     get_qemu_command,
     get_scummvm_command,
 )
-from .iso import ISOFile
-from .utils import tls_context
+from ialauncher.iso import ISOFile
+from ialauncher.utils import tls_context
 
 type Engine = Literal["dosbox", "scummvm", "qemu"]
 

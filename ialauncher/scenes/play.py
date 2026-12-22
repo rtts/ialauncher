@@ -9,9 +9,8 @@ from ialauncher import vga
 from ialauncher.emulator import EmulatorError, get_dosbox_command
 from ialauncher.engine import NextScene
 from ialauncher.game import EMULATOR_FAILED, Emulator, Game
+from ialauncher.scenes import BLACK, LIGHT_GRAY, Blackout, Scene
 from ialauncher.utils import TEXT_MODE, show_error
-
-from . import BLACK, LIGHT_GRAY, Blackout, Scene
 
 
 class Play(Blackout):

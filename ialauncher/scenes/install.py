@@ -10,9 +10,8 @@ from ialauncher.bios import speaker
 from ialauncher.config import default_games_dir, read_games_dir, write_games_dir
 from ialauncher.engine import NextScene
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import WHITE, Scene, TitleScreen, popup
 from ialauncher.utils import show_error
-
-from . import WHITE, Scene, TitleScreen, popup
 
 BLUE = (0, 0, 170)
 RED = (170, 0, 0)

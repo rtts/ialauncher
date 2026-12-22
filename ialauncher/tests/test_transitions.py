@@ -23,9 +23,8 @@ from ialauncher.scenes.install import Install
 from ialauncher.scenes.loading import Loading
 from ialauncher.scenes.starfield import Starfield, depth_at
 from ialauncher.scenes.stars import Stars
+from ialauncher.tests.support import Events, HeadlessTestCase, Script, click, key
 from ialauncher.utils import letterbox
-
-from .support import Events, HeadlessTestCase, Script, click, key
 
 
 def collide(starfield: Starfield) -> Events:

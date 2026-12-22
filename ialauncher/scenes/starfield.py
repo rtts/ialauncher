@@ -14,13 +14,12 @@ from ialauncher.cd import Jukebox
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
+from ialauncher.scenes import BLACK, WARP_KEYS, WHITE, Scene, accelerate, droste, hero
+from ialauncher.scenes.fade import Fadein
 from ialauncher.utils import ASPECT_RATIO, letterbox, sharp_scale
 
-from . import BLACK, WARP_KEYS, WHITE, Scene, accelerate, droste, hero
-from .fade import Fadein
-
 if TYPE_CHECKING:
-    from .browse import Browse
+    from ialauncher.scenes.browse import Browse
 
 FPS = 60
 SPEED = 4

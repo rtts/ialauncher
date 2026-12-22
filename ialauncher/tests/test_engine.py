@@ -6,8 +6,7 @@ from unittest import mock
 import pygame as pg
 
 from ialauncher import engine
-
-from .support import End, HeadlessTestCase, Script, key
+from ialauncher.tests.support import End, HeadlessTestCase, Script, key
 
 
 class Probe(engine.Scene):
