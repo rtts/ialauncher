@@ -58,7 +58,7 @@ class Flight:
         for game in games:
             for _ in library.match_tiles(game):
                 yield True
-        self.layers = [Layer(g, library.tiles[g], c) for g, c in pairwise(games)]
+        self.layers = [Layer(g, library.matches(g), c) for g, c in pairwise(games)]
         size = self.size
         start = 0.0
         for index, layer in enumerate(self.layers):
@@ -152,7 +152,7 @@ class Layer(Tiled):
         self.stretch = math.log(height) / math.log(width)
         middle = width // 2, height // 2
         self.focus = middle[0] * width / (width - 1), middle[1] * height / (height - 1)
-        self.tiles = [*tiles]
+        self.tiles = tiles
         self.tiles[middle[1] * width + middle[0]] = center
         self.keyframes: dict[int, pg.Surface] = {}
 

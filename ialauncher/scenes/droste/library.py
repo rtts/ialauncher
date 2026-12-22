@@ -1,5 +1,6 @@
 """Color-matching library of games."""
 
+from array import array
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from functools import cache, lru_cache
@@ -26,8 +27,11 @@ class Library:
         """Sort the games by color, and note the colors of their center pixels."""
         self.games = games
         self.match = matcher(games)
-        self.tiles: dict[Game, list[Game]] = {}
         self.centers = {game: center_color(game) for game in games}
+
+        # Integers rather than Game objects, because otherwise the
+        # garbage collector goes berserk.
+        self.tiles: dict[Game, array[int]] = {}
 
     def match_tiles(self, game: Game) -> Iterator[None]:
         """Match each pixel of the game's title screen, a band of rows at a time."""
@@ -36,7 +40,7 @@ class Library:
         image = title(game)
         rgb = pg.image.tobytes(image, "RGB")
         band = image.get_width() * 3 * ROWS
-        tiles: list[Game] = []
+        tiles = array("H")
         for start in range(0, len(rgb), band):
             end = min(len(rgb), start + band)
             tiles.extend(
@@ -45,6 +49,10 @@ class Library:
             )
             yield
         self.tiles[game] = tiles
+
+    def matches(self, game: Game) -> list[Game]:
+        """Return the matching game of each pixel of the game's title screen."""
+        return [self.games[index] for index in self.tiles[game]]
 
     def parent(self, game: Game) -> Game:
         """Return a game whose center pixel is near the game in color."""
@@ -73,29 +81,29 @@ def center_color(game: Game) -> Color:
     return r, g, b
 
 
-def matcher(games: tuple[Game, ...]) -> Callable[[Color], Game]:
-    """Return a function that picks a game whose color is near a color."""
-    cells: defaultdict[Color, list[tuple[Color, Game]]] = defaultdict(list)
-    for game in games:
+def matcher(games: tuple[Game, ...]) -> Callable[[Color], int]:
+    """Return a function that picks the index of a game whose color is near a color."""
+    cells: defaultdict[Color, list[tuple[Color, int]]] = defaultdict(list)
+    for index, game in enumerate(games):
         if game.color:
-            cells[cell(game.color)].append((game.color, game))
+            cells[cell(game.color)].append((game.color, index))
     everyone = [entry for entries in cells.values() for entry in entries]
 
     @cache
-    def candidates(color: Color) -> tuple[Game, ...]:
+    def candidates(color: Color) -> tuple[int, ...]:
         if color == WHITE:
             whites = nsmallest(WHITES, everyone, key=lambda e: distance(e[0], color))
-            return tuple(game for _, game in whites)
+            return tuple(index for _, index in whites)
         r, g, b = cell(color)
         near = tuple(
-            game
+            index
             for dr, dg, db in product((-1, 0, 1), repeat=3)
-            for near_color, game in cells.get((r + dr, g + dg, b + db), ())
+            for near_color, index in cells.get((r + dr, g + dg, b + db), ())
             if distance(near_color, color) <= CELL**2
         )
         return near or (min(everyone, key=lambda e: distance(e[0], color))[1],)
 
-    def match(color: Color) -> Game:
+    def match(color: Color) -> int:
         return choice(candidates(color))  # noqa: S311
 
     return match

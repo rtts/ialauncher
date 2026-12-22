@@ -294,9 +294,8 @@ class Layer(Tiled):
     def match_tiles(self, center: Game | None) -> Iterator[None]:
         """Match the pixels with games, with the center one if given."""
         yield from self.library.match_tiles(self.game)
-        self.tiles = self.library.tiles[self.game]
+        self.tiles = self.library.matches(self.game)
         if center:
-            self.tiles = self.tiles.copy()
             self.tiles[self.middle[1] * self.size[0] + self.middle[0]] = center
 
     def render_mosaic(self, rect: pg.Rect) -> Iterator[None]:
