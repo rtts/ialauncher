@@ -50,9 +50,20 @@ class Edit(Hero):
     Temporary view, will remove later.
     """
 
+    only_zero = False
+
     @override
-    def handle(self, event: pg.event.Event) -> NextScene:
-        """Change a setting with 0-3, open xjed with Ctrl-E, or reset and autoplay."""
+    def handle(self, event: pg.event.Event) -> NextScene:  # noqa: C901, PLR0911
+        """Change settings, open xjed, delete the game, or reset and autoplay."""
+        if event.type == pg.KEYDOWN and event.mod & pg.KMOD_CTRL:
+            if event.key == pg.K_DELETE:
+                self.delete_game()
+                return None
+            if event.key == pg.K_0:
+                Edit.only_zero = not Edit.only_zero
+                self.show_ready(ready=gamelist.ready)
+                self.show_message("AUTOPLAY = 0" if Edit.only_zero else "ALL")
+                return None
         if event.type == IDLE or (
             event.type == pg.KEYDOWN and event.key == pg.K_DELETE
         ):
@@ -79,6 +90,32 @@ class Edit(Hero):
             return None
         return super().handle(event)
 
+    def delete_game(self) -> None:
+        """Delete the metadata folder of the current game, and forget the game."""
+        game = gamelist.get_current_game()
+        if game is None:
+            return
+        shutil.rmtree(game.path)
+        gamelist.games = list(gamelist.games)
+        gamelist.all_games.remove(game)
+        self.show_ready(ready=gamelist.ready)
+        self.show_message("DELETED")
+
+    @override
+    def show_ready(self, *, ready: bool) -> None:
+        """Hide the games that autoplay, if enabled."""
+        super().show_ready(ready=ready)
+        if Edit.only_zero:
+            self.hide_autoplaying()
+
+    @staticmethod
+    def hide_autoplaying(keep: Game | None = None) -> None:
+        """Show only the games with autoplay = 0, and the game to keep, if any."""
+        gamelist.ready_games = [
+            game for game in gamelist.ready_games if game.autoplay == 0 or game is keep
+        ]
+        gamelist.show(gamelist.matching(gamelist.query))
+
     @staticmethod
     def change_core(game: Game) -> None:
         """Switch to the next core, with the cycles that go with it."""
@@ -101,14 +138,21 @@ class Edit(Hero):
 
     @override
     def escape(self) -> NextScene:
-        """Go back to Hero."""
+        """Go back to Hero, with all games."""
+        if Edit.only_zero:
+            Edit.only_zero = False
+            self.show_ready(ready=gamelist.ready)
         return Hero()
 
     @override
     def reload_changed(self) -> NextScene:
         """Stay in Edit when the metadata changes, to show the new settings."""
         next_scene = super().reload_changed()
-        return Edit() if isinstance(next_scene, Hero) else next_scene
+        if not isinstance(next_scene, Hero):
+            return next_scene
+        if Edit.only_zero:
+            self.hide_autoplaying(keep=gamelist.get_current_game())
+        return Edit()
 
     @override
     def draw_overlays(self) -> None:
@@ -117,7 +161,11 @@ class Edit(Hero):
         game = gamelist.get_current_game()
         if game is None or game.engine != "dosbox":
             return
-        lines = [str(gamelist.all_games.index(game) + 1), f"{game.title} ({game.year})"]
+        number = gamelist.all_games.index(game) + 1
+        lines = [
+            f"{number} / {len(gamelist.all_games)}",
+            f"{game.title} ({game.year})",
+        ]
         lines.extend(f"{key} = {value}" for key, value in game.dosbox_settings.items())
         if game.emulator_start is not None:
             lines.append("emulator_start =")
