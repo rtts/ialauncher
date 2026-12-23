@@ -29,6 +29,15 @@ class TestGamelist(unittest.TestCase):
         for _ in range(20):
             self.assertEqual(gamelist.random_game(), gamelist.games[1])
 
+    def test_rotation(self) -> None:
+        """The rotation alone determines the next games, in every process."""
+        gamelist = Gamelist()
+        gamelist.all_games[:] = [game(name, autoplay=60) for name in "ABCDEFGH"]
+        gamelist.rotation = 123456.25
+        picks = [gamelist.random_game() for _ in range(8)]
+        names = "".join(game.identifier for game in picks if game)
+        self.assertEqual(names, "HDGFACBE")
+
     def test_no_random_game(self) -> None:
         """Without games that autoplay, no game is picked and the current game stays."""
         gamelist = Gamelist()

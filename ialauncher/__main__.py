@@ -1,6 +1,7 @@
 """Command-line entry point of IA Launcher."""
 
 import argparse
+import contextlib
 import io
 import sys
 import traceback
@@ -10,7 +11,7 @@ from pathlib import Path
 import games
 from ialauncher import options
 from ialauncher.cleanup import cleanup
-from ialauncher.config import read_games_dir, read_options
+from ialauncher.config import read_games_dir, read_options, write_option
 from ialauncher.emulator import has_opengl
 from ialauncher.engine import run
 from ialauncher.game import Game, write_metadata_cache
@@ -166,6 +167,17 @@ def launch() -> None:
     finally:
         gamelist.stop_loading()
         gamelist.stop_watching()
+    if options.games_dir and not args.slurp:
+        save_state()
+
+
+def save_state() -> None:
+    """Save the rotation and current game, if possible, for the next startup."""
+    gamelist.clear_filter()
+    with contextlib.suppress(OSError):
+        write_option("rotation", str(gamelist.rotation))
+        if game := gamelist.get_current_game():
+            write_option("current_game", game.identifier)
 
 
 def print_stats(games_dir: Path) -> None:

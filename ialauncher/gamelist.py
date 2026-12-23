@@ -2,6 +2,7 @@
 
 import bisect
 import gc
+import hashlib
 import itertools
 import math
 import random
@@ -20,6 +21,7 @@ GAMES_LOADED = pg.event.custom_type()
 LOADING_FAILED = pg.event.custom_type()
 BATCH_SIZE = 30
 GOLDEN_STEP = (math.sqrt(5) - 1) / 2
+SHUFFLES = 1_000_000
 FLOOR = 30
 CEILING = 300
 
@@ -38,8 +40,7 @@ class Gamelist:
         self.query = ""
         self.loader: GameLoader | None = None
         self.watcher: MetadataWatcher | None = None
-        self.seed = random.random()  # noqa: S311
-        self.pointers = {False: random.random(), True: random.random()}  # noqa: S311
+        self.rotation = random.uniform(0, SHUFFLES)  # noqa: S311
 
     def add(self, game_dir: Path, metadata: dict[str, str] | None = None) -> None:
         """Add the game in the given directory, without its title screen."""
@@ -211,19 +212,28 @@ class Gamelist:
         = 1, so in the long run every game gets the same share of
         screen time. When it's false, the weights are reversed: long
         games come up more often. This is reserved for Starfield.
+
+        The rotation is a single number, saved between sessions. Its
+        whole part determines the order of the games on the circle,
+        and its fraction is the current position on the circle.
         """
         games = [game for game in self.games if game.autoplay > 0]
         if not games:
             return None
-        games.sort(key=lambda game: hash((self.seed, game.identifier)))
+        shuffle, position = divmod(self.rotation, 1)
+        games.sort(
+            key=lambda game: hashlib.sha256(
+                f"{shuffle:.0f} {game.identifier}".encode()
+            ).digest()
+        )
         weights = [
             1 / max(game.autoplay, FLOOR) if balanced else min(game.autoplay, CEILING)
             for game in games
         ]
-        pointer = (self.pointers[balanced] + GOLDEN_STEP) % 1
-        self.pointers[balanced] = pointer
+        position = (position + GOLDEN_STEP) % 1
+        self.rotation = shuffle + position
         ends = list(itertools.accumulate(weights))
-        index = bisect.bisect(ends, pointer * ends[-1])
+        index = bisect.bisect(ends, position * ends[-1])
         return games[min(index, len(games) - 1)]
 
 

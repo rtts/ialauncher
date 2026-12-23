@@ -7,6 +7,7 @@ So we load 30 games per frame and uncap the framerate. This allows
 the loading time to double as a benchmark.
 """
 
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, override
 
@@ -14,6 +15,7 @@ import pygame as pg
 
 import games as gd
 from ialauncher import audio
+from ialauncher.config import read_option
 from ialauncher.engine import NextScene
 from ialauncher.game import MetadataError, downloaded_filenames, read_metadata_cache
 from ialauncher.gamelist import gamelist
@@ -140,7 +142,11 @@ class Loading(TitleScreen):
             )
             return False
         gamelist.sort()
-        gamelist.select_game(gamelist.random_game())
+        with suppress(ValueError):
+            gamelist.rotation = float(read_option("rotation") or gamelist.rotation)
+        current = read_option("current_game")
+        games = (game for game in gamelist.games if game.identifier == current)
+        gamelist.select_game(next(games, None) or gamelist.random_game())
         gamelist.load_titlescreens()
         gamelist.watch()
         return Install(Dissolve(Hero()), first_run=Dissolve(Starfield(Hero())))

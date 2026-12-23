@@ -54,11 +54,16 @@ def default_games_dir() -> Path:
     return Path(base) / "ialauncher" / "games"
 
 
-def read_games_dir() -> Path | None:
-    """Return the games directory from ialauncher.ini, if it's there."""
+def read_option(name: str) -> str | None:
+    """Return the value of the option in ialauncher.ini, if it's there."""
     config = configparser.ConfigParser(interpolation=None)
     config.read(config_file(), encoding="utf-8")
-    games_dir = config.get(SECTION, "games_dir", fallback=None)
+    return config.get(SECTION, name, fallback=None) or None
+
+
+def read_games_dir() -> Path | None:
+    """Return the games directory from ialauncher.ini, if it's there."""
+    games_dir = read_option("games_dir")
     return Path(games_dir) if games_dir else None
 
 
@@ -81,14 +86,19 @@ def read_options() -> dict[str, bool | int | float | str]:
     return values
 
 
-def write_games_dir(games_dir: Path) -> None:
-    """Save the games directory to ialauncher.ini, keeping any other settings."""
+def write_option(name: str, value: str) -> None:
+    """Save the option to ialauncher.ini, keeping any other settings."""
     path = config_file()
     config = configparser.ConfigParser(interpolation=None)
     config.read(path, encoding="utf-8")
     if not config.has_section(SECTION):
         config.add_section(SECTION)
-    config.set(SECTION, "games_dir", str(games_dir))
+    config.set(SECTION, name, value)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as file:
         config.write(file)
+
+
+def write_games_dir(games_dir: Path) -> None:
+    """Save the games directory to ialauncher.ini."""
+    write_option("games_dir", str(games_dir))
