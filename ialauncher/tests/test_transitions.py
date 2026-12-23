@@ -14,6 +14,7 @@ from ialauncher.gamelist import gamelist
 from ialauncher.scenes import hero as hero_module
 from ialauncher.scenes import snake
 from ialauncher.scenes.browse import IDLE
+from ialauncher.scenes.crt import CRToff
 from ialauncher.scenes.dissolve import Dissolve
 from ialauncher.scenes.droste import Droste, Flight
 from ialauncher.scenes.edit import Edit
@@ -305,8 +306,23 @@ class TestScreensaver(HeadlessTestCase):
         yield from self.expect(Starfield(Hero()), collide)
 
     def test_flight(self) -> Script:
-        """Starfield > collision > Wormhole > Hero."""
+        """Starfield > collision > Wormhole > CRToff > Download > Unzip > Autoplay > Starfield."""  # noqa: E501
+        self.qualify(gamelist.games[1])
         yield from self.expect(Starfield(Hero()), fly)
+
+    def test_flight_without_autoplay(self) -> Script:
+        """Starfield > collision > Wormhole > Hero."""
+        options.autoplay = False
+        yield from self.expect(Starfield(Hero()), fly)
+
+    def test_escape_download(self) -> Script:
+        """Download > escape > CRTon > Hero."""
+        self.finish_jobs = False
+        crt_off = Starfield.autoplay(self.game())
+        if not isinstance(crt_off, CRToff):
+            self.fail("The CRT stays on")
+        yield from self.expect(crt_off.then, key(pg.K_ESCAPE))
+        self.assertTrue(self.downloads[0].cancelled.is_set())
 
     def test_steer(self) -> Script:
         """Starfield > steer > Fadein > Hero."""

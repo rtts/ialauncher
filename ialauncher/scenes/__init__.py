@@ -38,10 +38,12 @@ Scene transitions:
 - Edit > escape > Hero
 - Edit > METADATA > Edit
 - Starfield > collision > Hero
+- Starfield > collision > Wormhole > CRToff > Download > Unzip > Autoplay > Starfield
 - Starfield > collision > Wormhole > Hero
 - Starfield > steer > Fadein > Hero
 - Starfield > escape > Hero
 - Starfield > escape > Grid
+- Download > escape > CRTon > Hero
 - Stars > exit > Hero
 - Droste > escape > Hero
 - Any > close > quit

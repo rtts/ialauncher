@@ -15,6 +15,7 @@ from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import BLACK, WARP_KEYS, WHITE, Scene, accelerate, droste, hero
+from ialauncher.scenes.crt import CRToff, CRTon
 from ialauncher.scenes.fade import Fadein
 from ialauncher.utils import ASPECT_RATIO, letterbox, sharp_scale
 
@@ -247,7 +248,8 @@ class Starfield(Scene):
         gamelist.select_game(flight.game if flight else hit.game)
         then = hero.Hero(screensaver=True)
         if flight:
-            self.then = droste.Wormhole(flight, self.growth, then)
+            arrival = self.autoplay(flight.game) if then.after_screensaver else then
+            self.then = droste.Wormhole(flight, self.growth, arrival)
         else:
             self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
         center_x, center_y = self.screen.get_rect().center
@@ -257,6 +259,14 @@ class Starfield(Scene):
         left = center_x - width // 2 + hit.x * scale
         top = center_y - height // 2 + hit.y * scale
         return self.image(hit.game, width, height), (left, top)
+
+    @staticmethod
+    def autoplay(game: Game) -> Scene:
+        """Switch off the CRT, autoplay the game, and show the next screensaver."""
+        referrer = hero.Hero()
+        then = Starfield(referrer)
+        aborted = CRTon(referrer)
+        return CRToff(referrer.download_and_autoplay(game, then, aborted=aborted))
 
     def add_center_star(self, depth: float = 1) -> None:
         """Add a star in the exact center, at most at the depth."""

@@ -18,13 +18,14 @@ from ialauncher.utils import letterbox
 
 type Size = tuple[int, int]
 
-LEVELS = 20
+GAMES = 5
 AHEAD = 3
 BUDGET = 0.008
+LANDING = 0.01
 
 
 class Flight:
-    """A flight into a game, from an ancestor LEVELS out."""
+    """A flight through the wormhole."""
 
     def __init__(self, game: Game, size: Size) -> None:
         """Get ready to fly into the game, with frames of the size."""
@@ -50,10 +51,9 @@ class Flight:
         library = get_library(
             tuple(g for g in gamelist.all_games if g.color and g.thumbnails)
         )
-        games, levels = [self.game], 0.0
-        while levels < LEVELS:
+        games = [self.game]
+        while len(games) < GAMES:
             games.insert(0, library.parent(games[0]))
-            levels += math.log2(title(games[0]).get_width())
         self.outer = games[0]
         for game in games:
             for _ in library.match_tiles(game):
@@ -110,10 +110,10 @@ class Wormhole(Scene):
     """A wormhole made of title screens made of title screens."""
 
     def __init__(self, flight: Flight, rate: float, then: NextScene) -> None:
-        """Get ready to fly in, slowing down from the rate in levels per frame."""
+        """Get ready to fly in, slowing from the rate in levels per frame by LANDING."""
         super().__init__()
         self.flight = flight
-        self.frames = 2 * flight.depth / rate
+        self.frames = flight.depth / rate * -math.log(LANDING) / (1 - LANDING)
         self.elapsed = 0
         self.then = then
 
@@ -127,10 +127,11 @@ class Wormhole(Scene):
     def update(self) -> NextScene:
         """Zoom in ever slower, and continue after arriving."""
         self.elapsed += 1
-        remaining = max(0, 1 - self.elapsed / self.frames)
-        self.flight.level = self.flight.depth * (1 - remaining**2)
+        progress = min(1, self.elapsed / self.frames)
+        speed = LANDING**progress
+        self.flight.level = self.flight.depth * (1 - speed) / (1 - LANDING)
         self.flight.prepare(time.perf_counter() + BUDGET)
-        if (frame := self.flight.frame()) is None or not remaining:
+        if (frame := self.flight.frame()) is None or progress == 1:
             return self.then
         self.screen.blit(frame, letterbox(self.screen.get_rect()))
         return None
