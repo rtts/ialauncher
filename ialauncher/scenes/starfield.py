@@ -35,6 +35,7 @@ RAMP_UP = 3
 RAMP_DOWN = 1
 SETTLED = 0.001
 RATE = 300
+BUDGET = 0.001
 AXIAL_DENSITY = 1e-6
 AXIAL_WIDTH = 4
 LIFETIME = 0.71  # found by simulation
@@ -188,7 +189,8 @@ class Starfield(Scene):
             if any(other is star for other in self.stars)
         ]
         self.flights.sort(key=lambda pair: pair[0].z)
-        deadline = time.perf_counter() + droste.BUDGET
+        budget = min(droste.BUDGET, BUDGET * options.warp)
+        deadline = time.perf_counter() + budget
         for star, flight in self.flights:
             flight.prepare(deadline)
             if flight.ready and star.game is not flight.outer:

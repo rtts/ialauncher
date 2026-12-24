@@ -14,7 +14,7 @@ from ialauncher.scenes import BLACK
 
 type Color = tuple[int, int, int]
 
-ROWS = 4
+PIXELS = 16
 CELL = 64
 
 
@@ -32,12 +32,11 @@ class Library:
         self.tiles: dict[Game, array[int]] = {}
 
     def match_tiles(self, game: Game) -> Iterator[None]:
-        """Match each pixel of the game's title screen, a band of rows at a time."""
+        """Match each pixel of the game's title screen, a few at a time."""
         if game in self.tiles:
             return
-        image = title(game)
-        rgb = pg.image.tobytes(image, "RGB")
-        band = image.get_width() * 3 * ROWS
+        rgb = pg.image.tobytes(title(game), "RGB")
+        band = 3 * PIXELS
         tiles = array("H")
         for start in range(0, len(rgb), band):
             end = min(len(rgb), start + band)

@@ -18,8 +18,9 @@ from ialauncher.utils import letterbox
 
 type Size = tuple[int, int]
 
-GAMES = 5
+GAMES = 4
 AHEAD = 3
+COLUMNS = 32
 BUDGET = 0.008
 LANDING = 0.01
 
@@ -51,14 +52,20 @@ class Flight:
         library = get_library(
             tuple(g for g in gamelist.all_games if g.color and g.thumbnails)
         )
+        yield True
         games = [self.game]
         while len(games) < GAMES:
             games.insert(0, library.parent(games[0]))
+            yield True
         self.outer = games[0]
         for game in games:
             for _ in library.match_tiles(game):
                 yield True
-        self.layers = [Layer(g, library.matches(g), c) for g, c in pairwise(games)]
+        layers = []
+        for game, center in pairwise(games):
+            layers.append(Layer(game, library.matches(game), center))
+            yield True
+        self.layers = layers
         size = self.size
         start = 0.0
         for index, layer in enumerate(self.layers):
@@ -168,17 +175,22 @@ class Layer(Tiled):
         )
 
     def render(self, level: int, size: Size) -> Iterator[None]:
-        """Render the keyframe of what's on screen at the level, row by row."""
+        """Render the keyframe of what's on screen at the level, part by part."""
         keyframe = pg.Surface(size)
         left, top, width, height = self.window(level)
         scale = size[0] / width, size[1] / height
         origin = -left * scale[0], -top * scale[1]
         scaled: dict[tuple[Game, Size], pg.Surface | None] = {}
         rows = edges(origin[1], scale[1], 0, size[1], self.size[1])
+        columns = edges(origin[0], scale[0], 0, size[0], self.size[0])
+        count = max(1, len(columns) // COLUMNS)
+        splits = [columns[len(columns) * i // count][1] for i in range(1, count)]
+        parts = list(pairwise([0, *splits, size[0]]))
         for _, row_top, row_bottom in rows:
-            band = pg.Rect(0, row_top, size[0], row_bottom - row_top)
-            self.draw_tiles(keyframe, band, origin, scale, scaled)
-            yield
+            for left, right in parts:
+                part = pg.Rect(left, row_top, right - left, row_bottom - row_top)
+                self.draw_tiles(keyframe, part, origin, scale, scaled)
+                yield
         self.keyframes[level] = keyframe
 
     def frame(self, level: float, size: Size) -> pg.Surface:

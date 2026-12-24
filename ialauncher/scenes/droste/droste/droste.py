@@ -20,10 +20,11 @@ from ialauncher.scenes import (
     Scene,
     accelerate,
 )
-from ialauncher.scenes.droste.library import ROWS, get_library, title
+from ialauncher.scenes.droste.library import get_library, title
 from ialauncher.scenes.droste.tiles import BUDGET, Tiled, draw_part, run
 from ialauncher.utils import letterbox
 
+ROWS = 4
 PAN_SPEED = 0.25
 LOOKAHEAD = 2
 CHILDREN = 9
