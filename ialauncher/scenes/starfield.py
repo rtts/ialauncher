@@ -26,18 +26,18 @@ FPS = 60
 SPEED = 4
 ZOOM = 3
 HEIGHT = 1024
-SHAPE = 3
+SHAPE = 4
 WAVES = 7
-SMALLEST = 0.1
-LARGEST = 0.4
-CONTRAST = 2.5
+SMALLEST = 0.07
+LARGEST = 0.28
+CONTRAST = 2.3
 RAMP_UP = 3
 RAMP_DOWN = 1
 SETTLED = 0.001
 RATE = 300
 AXIAL_DENSITY = 1e-6
 AXIAL_WIDTH = 4
-LIFETIME = 0.64  # found by simulation
+LIFETIME = 0.71  # found by simulation
 
 
 @dataclass(slots=True)

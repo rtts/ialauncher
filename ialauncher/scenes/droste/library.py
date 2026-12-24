@@ -4,20 +4,18 @@ from array import array
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from functools import cache, lru_cache
-from heapq import nsmallest
 from itertools import product
 from random import choice
 
 import pygame as pg
 
 from ialauncher.game import Game
-from ialauncher.scenes import BLACK, WHITE
+from ialauncher.scenes import BLACK
 
 type Color = tuple[int, int, int]
 
 ROWS = 4
-CELL = 32
-WHITES = 7
+CELL = 64
 
 
 class Library:
@@ -91,9 +89,6 @@ def matcher(games: tuple[Game, ...]) -> Callable[[Color], int]:
 
     @cache
     def candidates(color: Color) -> tuple[int, ...]:
-        if color == WHITE:
-            whites = nsmallest(WHITES, everyone, key=lambda e: distance(e[0], color))
-            return tuple(index for _, index in whites)
         r, g, b = cell(color)
         near = tuple(
             index
