@@ -37,6 +37,7 @@ SETTLED = 0.001
 RATE = 300
 AXIAL_DENSITY = 1e-6
 AXIAL_WIDTH = 4
+LIFETIME = 0.64  # found by simulation
 
 
 @dataclass(slots=True)
@@ -88,17 +89,9 @@ class Starfield(Scene):
         self.update()
 
     def populate(self) -> None:
-        """Fill the field with stars at random depths."""
-        width, height = self.screen.get_size()
-        while len(self.stars) < options.density:
-            star = self.star(random.uniform(0.33, 1))  # noqa: S311
-            scale = 1 / star.z
-            size = size_at(star.z, self.zoom)
-            star_width = round(size * ASPECT_RATIO)
-            left = width // 2 - star_width // 2 + star.x * scale
-            top = height // 2 - size // 2 + star.y * scale
-            if -star_width < left < width and -size < top < height:
-                self.stars.append(star)
+        """Fill the field with stars at random depths, some of them offscreen."""
+        for _ in range(round(options.density / LIFETIME * (1 - 0.33))):
+            self.stars.append(self.star(random.uniform(0.33, 1)))  # noqa: S311
         if self.step:
             expected = AXIAL_DENSITY * options.density * 0.95 / self.step
             for _ in range(int(expected + random.random())):  # noqa: S311
@@ -166,7 +159,8 @@ class Starfield(Scene):
         self.screen.fblits(blits)
 
         self.distance += step
-        self.replenish(stars)
+        self.stars = stars
+        self.replenish()
         self.plan()
         return None
 
@@ -201,9 +195,11 @@ class Starfield(Scene):
                 star.game = flight.outer
                 star.size = 0
 
-    def replenish(self, stars: list[Star]) -> None:
-        """Replace the stars that left, and now and then add an axial or center star."""
-        self.stars = [self.star() for _ in range(options.density - len(stars))] + stars
+    def replenish(self) -> None:
+        """Add stars at a steady rate, and now and then an axial or center star."""
+        expected = options.density / LIFETIME * self.step
+        count = int(expected + random.random())  # noqa: S311
+        self.stars = [self.star() for _ in range(count)] + self.stars
         if random.random() < AXIAL_DENSITY * options.density:  # noqa: S311
             self.stars.insert(0, self.star(axial=True))
         if random.random() < self.chance:  # noqa: S311
