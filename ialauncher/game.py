@@ -127,6 +127,7 @@ class Game:
             self.engine, "dosbox_drive_c"
         )
         self.root = metadata.get("root", "")
+        self.join = metadata.get("join", "")
 
     @property
     def gamedir(self) -> Path:
@@ -324,8 +325,10 @@ class Game:
         return self.gamedir.is_dir() and not unzipping
 
     def is_stale(self) -> bool:
-        """Return whether an older version unzipped the game without its root."""
-        return self.gamedir.is_dir() and not self.drive_c.is_dir()
+        """Return whether the game was unzipped without its current root or join."""
+        return self.gamedir.is_dir() and not (
+            self.drive_c.is_dir() and (self.gamedir / self.join).is_dir()
+        )
 
     def is_downloaded(self) -> bool:
         """Return whether the game has been downloaded or unzipped."""
@@ -373,7 +376,9 @@ class Game:
             # ScummVM can't read disc images, so extract them. DOSBox games
             # mount their disc images themselves.
             extract = self.engine == "scummvm"
-            self.unzip_thread = Unzip(self.urls, self.gamedir, extract=extract)
+            self.unzip_thread = Unzip(
+                self.urls, self.gamedir, extract=extract, join=self.join
+            )
             self.unzip_thread.start()
         return self.unzip_thread
 
@@ -639,9 +644,12 @@ class Unzip(Job):
     never left half unzipped.
     """
 
-    def __init__(self, urls: list[str], gamedir: Path, *, extract: bool) -> None:
-        """Prepare to unzip the downloaded files into gamedir."""
+    def __init__(
+        self, urls: list[str], gamedir: Path, *, extract: bool, join: str = ""
+    ) -> None:
+        """Prepare to unzip the downloaded files into gamedir, or join inside it."""
         super().__init__(urls, gamedir)
+        self.dest = gamedir / join
         self.daemon = False
         self.should_extract = extract
 
@@ -674,18 +682,18 @@ class Unzip(Job):
     def unzip(self, zipfile: Path) -> None:
         """Unzip the archive into the game directory."""
         with ZipFile(zipfile, "r") as f:
-            f.extractall(self.gamedir)
+            f.extractall(self.dest)
 
     def copy(self, file: Path) -> None:
         """Link (or copy) the file into the game directory."""
-        self.gamedir.mkdir(parents=True, exist_ok=True)
-        link_or_copy(file, self.gamedir / file.name)
+        self.dest.mkdir(parents=True, exist_ok=True)
+        link_or_copy(file, self.dest / file.name)
 
     def extract_iso(self, isofile: Path) -> None:
         """Extract the disc image into the game directory."""
         with ISOFile(isofile) as iso:
             for path, sector, size in iso.walk():
-                iso.extract(sector, size, self.gamedir / path)
+                iso.extract(sector, size, self.dest / path)
 
 
 def downloaded_filenames(urls: list[str], directory: Path) -> list[Path]:
