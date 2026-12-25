@@ -13,14 +13,14 @@ from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import BLACK, Scene
 from ialauncher.scenes.droste.library import get_library, title
-from ialauncher.scenes.droste.tiles import Tiled, draw_part, edges
+from ialauncher.scenes.droste.tiles import Tiled, edges
 from ialauncher.utils import letterbox
 
 type Size = tuple[int, int]
 
-GAMES = 4
-AHEAD = 3
-COLUMNS = 32
+GAMES = 3  # 17 levels
+AHEAD = 10  # levels
+PIXELS = 32  # per step
 BUDGET = 0.008
 LANDING = 0.01
 
@@ -154,8 +154,7 @@ class Layer(Tiled):
 
     def __init__(self, game: Game, tiles: list[Game], center: Game) -> None:
         """Remember the title screen and its tiles, with the center one."""
-        self.title = title(game)
-        self.size = width, height = self.title.get_size()
+        self.size = width, height = title(game).get_size()
         self.depth = math.log2(width)
         self.stretch = math.log(height) / math.log(width)
         middle = width // 2, height // 2
@@ -183,7 +182,7 @@ class Layer(Tiled):
         scaled: dict[tuple[Game, Size], pg.Surface | None] = {}
         rows = edges(origin[1], scale[1], 0, size[1], self.size[1])
         columns = edges(origin[0], scale[0], 0, size[0], self.size[0])
-        count = max(1, len(columns) // COLUMNS)
+        count = max(1, len(columns) // PIXELS)
         splits = [columns[len(columns) * i // count][1] for i in range(1, count)]
         parts = list(pairwise([0, *splits, size[0]]))
         for _, row_top, row_bottom in rows:
@@ -197,26 +196,6 @@ class Layer(Tiled):
         """Return the frame at the level, cut from its keyframe."""
         start = math.floor(level)
         self.keyframes = {k: v for k, v in self.keyframes.items() if k >= start}
-        image = self.cut(start, level, size)
-        if level >= 1:
-            return image
-        frame = pg.Surface(size)
-        left, top, width, height = self.window(level)
-        scale = size[0] / width, size[1] / height
-        x, y = -left * scale[0], -top * scale[1]
-        box = pg.Rect(
-            round(x),
-            round(y),
-            round(x + self.size[0] * scale[0]) - round(x),
-            round(y + self.size[1] * scale[1]) - round(y),
-        )
-        draw_part(frame, self.title, box, frame.get_rect())
-        image.set_alpha(round(255 * level))
-        frame.blit(image, (0, 0))
-        return frame
-
-    def cut(self, start: int, level: float, size: Size) -> pg.Surface:
-        """Return the frame at the level, cut from the keyframe of the start level."""
         keyframe = self.keyframes[start]
         (left, top, width, height), outer = self.window(level), self.window(start)
         scale = keyframe.get_width() / outer[2], keyframe.get_height() / outer[3]
