@@ -10,7 +10,7 @@ import ssl
 import subprocess
 import traceback
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from configparser import RawConfigParser
 from contextlib import suppress
 from pathlib import Path
@@ -29,8 +29,8 @@ from ialauncher import __version__, config, options
 from ialauncher.emulator import (
     NO_WINDOW,
     get_dosbox_command,
+    get_dosbox_config_dir,
     get_dosbox_options,
-    get_mt32_roms_dir,
     get_qemu_command,
     get_scummvm_command,
 )
@@ -49,11 +49,21 @@ METADATA_DIR = Path(games.__file__).parent
 CERTIFICATE_HINT = (
     "Visit https://archive.org/ in your web browser and then try again, it might help."
 )
-# With two dots, as he says, for a double dose of his pimping.
-MT32_ROMS_URL = (
-    "https://archive.org/download/mame-versioned-roland-mt-32-and-cm-32l-rom-files/"
-    "MT-32_and_CM-32L_MAME-Versioned_ROM_files..zip"
-)
+ROMS = {
+    "mt32": (
+        "mt32-roms",
+        # With two dots, as he says, for a double dose of his pimping.
+        (
+            "https://archive.org/download/"
+            "mame-versioned-roland-mt-32-and-cm-32l-rom-files/"
+            "MT-32_and_CM-32L_MAME-Versioned_ROM_files..zip"
+        ),
+    ),
+    "soundcanvas": (
+        "soundcanvas-roms/SC-55-v1.21",
+        "https://archive.org/download/roland-sc-55-series-roms/sc55_1.21.zip",
+    ),
+}
 HOMEPAGE = "https://ialauncher.created.today/"
 
 NOT_APPLICABLE = "n/a"
@@ -337,14 +347,17 @@ class Game:
             for file in downloaded_filenames(self.urls, self.gamedir.parent)
         )
 
-    def missing_mt32_roms(self) -> Path | None:
-        """Return where the MT-32 ROMs go, if the game needs them and lacks them."""
-        if self.engine != "dosbox" or "mt32" not in (self.emulator_start or ""):
-            return None
-        romdir = get_mt32_roms_dir()
-        if romdir is None or any(romdir.glob("*.rom")):
-            return None
-        return romdir
+    def missing_roms(self) -> list[tuple[Path, str]]:
+        """Return where the missing SC-55 and MT-32 ROMs go, and their URLs."""
+        config_dir = get_dosbox_config_dir() if self.engine == "dosbox" else None
+        if config_dir is None:
+            return []
+        return [
+            (config_dir / directory, url)
+            for device, (directory, url) in ROMS.items()
+            if device == "soundcanvas" or device in (self.emulator_start or "")
+            if not any((config_dir / directory).glob("*.*"))
+        ]
 
     def is_running(self) -> bool:
         """Return whether the game's emulator is running."""
@@ -362,7 +375,7 @@ class Game:
             self.urls,
             self.gamedir,
             size=self.size,
-            romdir=self.missing_mt32_roms(),
+            roms=self.missing_roms(),
             autoplay=autoplay,
         )
         self.download_thread.start()
@@ -521,13 +534,13 @@ class Download(Job):
         gamedir: Path,
         *,
         size: int | None = None,
-        romdir: Path | None = None,
+        roms: Iterable[tuple[Path, str]] = (),
         autoplay: bool = False,
     ) -> None:
-        """Prepare to download the URLs next to gamedir, and MT-32 ROMs to romdir."""
+        """Prepare to download the URLs next to gamedir, and any missing ROMs."""
         super().__init__(urls, gamedir)
         self.size = size
-        self.romdir = romdir
+        self.roms = roms
         self.autoplay = autoplay
         self.user_agent = user_agent(autoplay=autoplay)
         self.downloaded = 0
@@ -570,17 +583,17 @@ class Download(Job):
                 self.report(0, 0)
                 self.request(u, dest)
                 print(" done!")
-        if self.romdir:
-            self.download_mt32_roms(self.romdir)
+        for romdir, url in self.roms:
+            self.download_roms(romdir, url)
         self.progress = 1.0
 
-    def download_mt32_roms(self, romdir: Path) -> None:
-        """Download the MT-32 ROMs and extract them into romdir."""
-        self.filename = "the MT-32 ROMs"
+    def download_roms(self, romdir: Path, url: str) -> None:
+        """Download the ROMs of a MIDI device and extract them into romdir."""
+        self.filename = "the MIDI ROMs"
         romdir.mkdir(parents=True, exist_ok=True)
-        archive = romdir / "mt32-roms.zip"
-        print(f"Downloading {MT32_ROMS_URL}", end="", flush=True)
-        self.request(MT32_ROMS_URL, archive)
+        archive = romdir / "roms.zip"
+        print(f"Downloading {url}", end="", flush=True)
+        self.request(url, archive)
         try:
             with ZipFile(archive) as f:
                 f.extractall(romdir)

@@ -72,7 +72,11 @@ def get_qemu_command() -> list[str]:
 
 def get_dosbox_options() -> list[str]:
     """Return the options that DOSBox Staging runs everything with."""
-    settings = {"shader": "sharp", "shell_config_shortcuts": "on"}
+    settings = {
+        "shader": "sharp",
+        "shell_config_shortcuts": "on",
+        "mididevice": "soundcanvas",
+    }
     if not has_opengl():
         settings["output"] = "texture"
     if options.muted:
@@ -81,12 +85,13 @@ def get_dosbox_options() -> list[str]:
     for key, value in settings.items():
         args.extend(["--set", f"{key}={value}"])
     args.extend(["-c", "@mixer master 88 pcspeaker 33 /noshow"])
+    args.extend(["-c", "@mixer soundcanvas 150 /noshow"])
     return args
 
 
 @cache
-def get_mt32_roms_dir() -> Path | None:
-    """Return the mt32-roms directory in DOSBox Staging's configuration directory."""
+def get_dosbox_config_dir() -> Path | None:
+    """Return DOSBox Staging's configuration directory."""
     try:
         result = subprocess.run(  # noqa: S603
             [*get_dosbox_command(), "--printconf"],
@@ -104,7 +109,7 @@ def get_mt32_roms_dir() -> Path | None:
     ):
         return None
     lines = result.stdout.splitlines()
-    return Path(lines[0].strip()).parent / "mt32-roms" if lines else None
+    return Path(lines[0].strip()).parent if lines else None
 
 
 def bundled_candidates() -> Iterator[list[str]]:
