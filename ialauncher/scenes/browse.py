@@ -218,13 +218,10 @@ class Browse(Scene):
         - Tab: toggle "favorites"
         - Any character: append to filter query
         - Backspace: end filtering
-        - Delete: start the screensaver
-        - Esc: quit, or whatever escape() does instead
+        - Esc: start the screensaver, or whatever escape() does instead
         """
         if event.key == pg.K_ESCAPE:
             return self.escape()
-        if event.key == pg.K_DELETE:
-            return self.screensaver() if gamelist.games else None
         typing = self.typing
         new_query = self.typeable(event) and event.key not in COMMAND_KEYS
         if new_query and gamelist.query and not typing:
@@ -298,8 +295,8 @@ class Browse(Scene):
         return hero.Hero()
 
     def escape(self) -> NextScene:
-        """Quit."""
-        return False
+        """Start the screensaver, if any games are shown."""
+        return self.screensaver() if gamelist.games else None
 
     def navigate(self, event: pg.event.Event) -> NextScene:  # noqa: ARG002
         """Handle a key that isn't part of the filter."""

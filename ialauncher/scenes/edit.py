@@ -64,9 +64,7 @@ class Edit(Hero):
                 self.show_ready(ready=gamelist.ready)
                 self.show_message("AUTOPLAY = 0" if Edit.only_zero else "ALL")
                 return None
-        if event.type == IDLE or (
-            event.type == pg.KEYDOWN and event.key == pg.K_DELETE
-        ):
+        if event.type == IDLE:
             return None
         if event.type != pg.KEYDOWN:
             return super().handle(event)

@@ -31,7 +31,7 @@ class TestHero(HeadlessTestCase):
         ):
             yield key(arrow)
             self.assertEqual(gamelist.current_game, current)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_typed_space(self) -> Script:
         """A space typed into the filter only types a space."""
@@ -41,7 +41,7 @@ class TestHero(HeadlessTestCase):
         self.assertEqual(gamelist.query, "prince of p")
         self.assertFalse(hero.slideshow_running)
         self.assertEqual(self.trace, ["Hero"])
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_slideshow_keys(self) -> Script:
         """Only keys that do something stop the slideshow, but not Tab or Backspace."""
@@ -53,7 +53,7 @@ class TestHero(HeadlessTestCase):
         self.assertTrue(hero.slideshow_running)
         yield key(pg.K_RIGHT)
         self.assertFalse(hero.slideshow_running)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_not_autoplayable(self) -> Script:
         """Space on a game that never autoplays dissolves into the next game."""
@@ -69,7 +69,7 @@ class TestHero(HeadlessTestCase):
         self.assertEqual(self.unzips, [])
         self.assertIsNot(gamelist.get_current_game(), game)
         self.assertTrue(hero.slideshow_running)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_without_autoplay(self) -> Script:
         """Without autoplay, the slideshow dissolves into the next game."""
@@ -84,7 +84,7 @@ class TestHero(HeadlessTestCase):
         self.assertFalse(game.is_ready())
         self.assertEqual(self.unzips, [])
         self.assertEqual(self.emulators, [])
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_not_downloaded(self) -> Script:
         """Space on an autoplayable game that isn't downloaded downloads it first."""
@@ -96,7 +96,7 @@ class TestHero(HeadlessTestCase):
         self.assertTrue(self.downloads[0].autoplay)
         self.assertTrue(game.is_ready())
         self.assertIs(self.emulators[0].game, game)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_download_failed(self) -> Script:
         """A game that failed to download for autoplay dissolves the next time."""
@@ -114,7 +114,7 @@ class TestHero(HeadlessTestCase):
         yield from self.wait_for(Hero)
         self.assertEqual(self.trace[-2:], ["Dissolve", "Hero"])
         self.assertEqual(len(self.downloads), 1)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_abort_download(self) -> Script:
         """Escape aborts downloading the game to autoplay, and stops the slideshow."""
@@ -132,7 +132,7 @@ class TestHero(HeadlessTestCase):
         self.assertFalse(game.is_downloaded())
         self.assertEqual(self.emulators, [])
         self.assertFalse(hero.slideshow_running)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_autoplay(self) -> Script:
         """The slideshow unzips and plays the game, and then shows the next one."""
@@ -144,7 +144,7 @@ class TestHero(HeadlessTestCase):
         self.assertTrue(game.is_ready())
         self.assertIs(self.emulators[0].game, game)
         self.assertIsNot(gamelist.get_current_game(), game)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_ctrl_r(self) -> Script:
         """Ctrl-R plays the game, and saves how long it ran as autoplay."""
@@ -156,7 +156,7 @@ class TestHero(HeadlessTestCase):
         self.assertIs(self.emulators[0].game, game)
         self.assertEqual(self.saved, [(game, "autoplay", "0")])
         self.assertIs(gamelist.get_current_game(), game)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_ctrl_shift_r(self) -> Script:
         """Ctrl-Shift-R resets the game before recording it."""
@@ -174,7 +174,7 @@ class TestHero(HeadlessTestCase):
         yield from self.wait_for(Hero)
         self.assertEqual(len(self.unzips), 1)
         self.assertIs(self.emulators[0].game, game)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_ctrl_a(self) -> Script:
         """Ctrl-A autoplays the game for its seconds, even without --autoplay."""
@@ -194,7 +194,7 @@ class TestHero(HeadlessTestCase):
         yield from self.wait_for(Hero)
         self.assertTrue(self.emulators[0].stopped)
         self.assertEqual(self.saved, [])
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_after_screensaver(self) -> Script:
         """After the screensaver, a keystroke cancels autoplaying the game."""
@@ -204,7 +204,7 @@ class TestHero(HeadlessTestCase):
         self.assertTrue(hero.after_screensaver)
         yield key(pg.K_RIGHT)
         self.assertFalse(hero.after_screensaver)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_after_screensaver_unqualified(self) -> Script:
         """After the screensaver, a game that doesn't qualify isn't autoplayed."""
@@ -212,7 +212,7 @@ class TestHero(HeadlessTestCase):
         hero = Hero(screensaver=True)
         yield hero
         self.assertFalse(hero.after_screensaver)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_timer(self) -> Script:
         """The slideshow timer stops when Hero does."""
@@ -246,4 +246,4 @@ class TestHero(HeadlessTestCase):
         self.assertEqual(len(self.emulators), 2)
         self.emulators[1].exit()
         yield from self.wait_for(Hero)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))

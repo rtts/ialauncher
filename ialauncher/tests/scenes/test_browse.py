@@ -49,18 +49,18 @@ class TestBrowse(HeadlessTestCase):
         self.assertEqual(shown(), matching("prince"))
         self.assertIn("Dizzy - Prince of the Yolkfolk", shown())
         self.assertIn(current(), shown())
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_no_match(self) -> Script:
-        """A filter that matches no game shows no games, and Delete does nothing."""
+        """A filter that matches no game shows no games, and Escape does nothing."""
         yield Hero()
         yield text("PRINCEq")
         self.assertEqual(shown(), set())
         self.assertIsNone(current())
-        self.assertIsInstance((yield key(pg.K_DELETE)), Hero)
+        self.assertIsInstance((yield key(pg.K_ESCAPE)), Hero)
         yield key(pg.K_BACKSPACE)
         self.assertEqual(shown(), LIBRARY)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_keep_filter(self) -> Script:
         """The filter stays while moving around, until Backspace erases it."""
@@ -72,7 +72,7 @@ class TestBrowse(HeadlessTestCase):
         yield key(pg.K_BACKSPACE)
         self.assertEqual(gamelist.query, "")
         self.assertEqual(shown(), LIBRARY)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_year(self) -> Script:
         """A year also shows the games from that year."""
@@ -81,7 +81,7 @@ class TestBrowse(HeadlessTestCase):
         from_1989 = {g.identifier for g in gamelist.all_games if g.year == "1989"}
         self.assertEqual(shown(), from_1989 | matching("1989"))
         self.assertIn("Sim City", shown())
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_caret(self) -> Script:
         """A leading caret, typed with Shift-6, only matches the start."""
@@ -92,7 +92,7 @@ class TestBrowse(HeadlessTestCase):
         self.assertEqual(gamelist.query, "^p")
         self.assertEqual(shown(), {n for n in LIBRARY if n.lower().startswith("p")})
         self.assertEqual(hero.message, "^P")
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_favorites(self) -> Script:
         """Ctrl-Enter adds favorites, and Tab shows all games or favorites."""
@@ -116,7 +116,7 @@ class TestBrowse(HeadlessTestCase):
         yield key(pg.K_TAB)
         self.assertFalse(gamelist.ready)
         self.assertEqual(len(gamelist.games), total)
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_remove_favorite(self) -> Script:
         """Ctrl-Enter on a favorite removes it."""
@@ -126,7 +126,7 @@ class TestBrowse(HeadlessTestCase):
         yield key(pg.K_RETURN, pg.KMOD_LCTRL)
         self.assertFalse(game.is_ready())
         self.assertEqual(self.trace, ["Hero"])
-        self.assertIsNone((yield key(pg.K_ESCAPE)))
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_key_repeat_pileup(self) -> Script:
         """Key repeats that pile up during slow frames are dropped with a beep."""

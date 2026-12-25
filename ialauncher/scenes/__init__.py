@@ -18,13 +18,12 @@ Scene transitions:
 - Hero > space > Dissolve > Hero
 - Hero > ADVANCE > Dissolve > Hero
 - Hero > CRToff > Download > Unzip > Autoplay > Starfield
-- Hero > delete > Starfield
 - Hero > IDLE > Starfield
 - Hero > minus > Grid
 - Hero > plus > Droste
 - Hero > ctrl-E > Edit
 - Hero > METADATA > Hero
-- Hero > escape > quit
+- Hero > escape > Starfield
 - Grid > click > Download > Unzip > Play > Grid
 - Grid > ctrl-click > Download > Unzip > Grid
 - Grid > right-click, space > Download > Unzip > Autoplay > Grid
@@ -33,7 +32,6 @@ Scene transitions:
 - Grid > METADATA > Hero
 - Grid > zoom > Intro > Snake > Grid
 - Grid > zoom out > Stars > Hero
-- Grid > delete > Starfield
 - Grid > IDLE > Starfield
 - Edit > escape > Hero
 - Edit > METADATA > Edit

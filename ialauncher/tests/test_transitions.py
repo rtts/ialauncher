@@ -217,10 +217,6 @@ class TestHero(HeadlessTestCase):
         """Hero > IDLE > Starfield."""
         yield from self.expect(Hero(), pg.event.Event(IDLE))
 
-    def test_delete(self) -> Script:
-        """Hero > delete > Starfield."""
-        yield from self.expect(Hero(), key(pg.K_DELETE))
-
     def test_minus(self) -> Script:
         """Hero > minus > Grid."""
         yield from self.expect(Hero(), key(pg.K_MINUS))
@@ -238,7 +234,7 @@ class TestHero(HeadlessTestCase):
         yield from self.expect(Hero(), key(pg.K_e, pg.KMOD_LCTRL, "\x05"))
 
     def test_escape(self) -> Script:
-        """Hero > escape > quit."""
+        """Hero > escape > Starfield."""
         yield from self.expect(Hero(), key(pg.K_ESCAPE))
 
 
@@ -290,10 +286,6 @@ class TestGrid(HeadlessTestCase):
     def test_idle(self) -> Script:
         """Grid > IDLE > Starfield."""
         yield from self.expect(Grid(), pg.event.Event(IDLE))
-
-    def test_delete(self) -> Script:
-        """Grid > delete > Starfield."""
-        yield from self.expect(Grid(), key(pg.K_DELETE))
 
 
 class TestScreensaver(HeadlessTestCase):
