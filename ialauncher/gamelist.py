@@ -8,12 +8,14 @@ import math
 import random
 import re
 import traceback
+from contextlib import suppress
 from pathlib import Path
 from threading import Event, Thread
 from typing import override
 
 import pygame as pg
 
+from ialauncher.config import write_option
 from ialauncher.game import Game
 from ialauncher.watcher import MetadataWatcher
 
@@ -213,7 +215,7 @@ class Gamelist:
         screen time. When it's false, the weights are reversed: long
         games come up more often. This is reserved for Starfield.
 
-        The rotation is a single number, saved between sessions. Its
+        The rotation is a single number, saved every time it changes. Its
         whole part determines the order of the games on the circle,
         and its fraction is the current position on the circle.
         """
@@ -232,6 +234,8 @@ class Gamelist:
         ]
         position = (position + GOLDEN_STEP) % 1
         self.rotation = shuffle + position
+        with suppress(OSError):
+            write_option("rotation", str(self.rotation))
         ends = list(itertools.accumulate(weights))
         index = bisect.bisect(ends, position * ends[-1])
         return games[min(index, len(games) - 1)]

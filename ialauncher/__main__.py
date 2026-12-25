@@ -172,11 +172,10 @@ def launch() -> None:
 
 
 def save_state() -> None:
-    """Save the rotation and current game, if possible, for the next startup."""
+    """Save the current game, if possible, for the next startup."""
     gamelist.clear_filter()
-    with contextlib.suppress(OSError):
-        write_option("rotation", str(gamelist.rotation))
-        if game := gamelist.get_current_game():
+    if game := gamelist.get_current_game():
+        with contextlib.suppress(OSError):
             write_option("current_game", game.identifier)
 
 

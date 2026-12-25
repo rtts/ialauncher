@@ -2,6 +2,8 @@
 
 import unittest
 from pathlib import Path
+from typing import override
+from unittest import mock
 
 from ialauncher.game import Game
 from ialauncher.gamelist import Gamelist
@@ -17,6 +19,11 @@ def game(name: str, *, autoplay: int) -> Game:
 
 class TestGamelist(unittest.TestCase):
     """The list of games."""
+
+    @override
+    def setUp(self) -> None:
+        """Don't save the rotation."""
+        self.enterContext(mock.patch("ialauncher.gamelist.write_option"))
 
     def test_random_game(self) -> None:
         """A random game is always one that autoplays."""
