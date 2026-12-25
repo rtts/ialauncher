@@ -4,8 +4,9 @@ from array import array
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from functools import cache, lru_cache
-from itertools import product
-from random import choice
+from itertools import accumulate, product
+from math import exp
+from random import choices
 
 import pygame as pg
 
@@ -14,8 +15,10 @@ from ialauncher.scenes import BLACK
 
 type Color = tuple[int, int, int]
 
-PIXELS = 16
+PIXELS = 8
 CELL = 64
+SPREAD = 16
+WEIGHTS = [exp(-squared / (2 * SPREAD**2)) for squared in range(CELL**2 + 1)]
 
 
 class Library:
@@ -56,7 +59,8 @@ class Library:
         color = game.color or BLACK
         near = [g for g in self.games if distance(self.centers[g], color) <= CELL**2]
         if near:
-            return choice(near)  # noqa: S311
+            weights = [WEIGHTS[distance(self.centers[g], color)] for g in near]
+            return choices(near, weights)[0]  # noqa: S311
         return min(self.games, key=lambda g: distance(self.centers[g], color))
 
 
@@ -87,18 +91,26 @@ def matcher(games: tuple[Game, ...]) -> Callable[[Color], int]:
     everyone = [entry for entries in cells.values() for entry in entries]
 
     @cache
-    def candidates(color: Color) -> tuple[int, ...]:
+    def candidates(color: Color) -> tuple[array[int], array[float]]:
+        red, green, blue = color
         r, g, b = cell(color)
-        near = tuple(
-            index
-            for dr, dg, db in product((-1, 0, 1), repeat=3)
-            for near_color, index in cells.get((r + dr, g + dg, b + db), ())
-            if distance(near_color, color) <= CELL**2
-        )
-        return near or (min(everyone, key=lambda e: distance(e[0], color))[1],)
+        indices, weights = array("H"), array("d")
+        for dr, dg, db in product((-1, 0, 1), repeat=3):
+            for near, index in cells.get((r + dr, g + dg, b + db), ()):
+                # Same as distance(), but inlined, because calling it for every
+                # nearby game makes looking up a new color much slower.
+                x, y, z = near[0] - red, near[1] - green, near[2] - blue
+                if (squared := x * x + y * y + z * z) <= CELL**2:
+                    indices.append(index)
+                    weights.append(WEIGHTS[squared])
+        if not indices:
+            indices.append(min(everyone, key=lambda e: distance(e[0], color))[1])
+            weights.append(1)
+        return indices, array("d", accumulate(weights))
 
     def match(color: Color) -> int:
-        return choice(candidates(color))  # noqa: S311
+        indices, cumulative = candidates(color)
+        return choices(indices, cum_weights=cumulative)[0]  # noqa: S311
 
     return match
 
