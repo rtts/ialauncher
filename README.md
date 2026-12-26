@@ -1,26 +1,24 @@
 IA Launcher
 ===========
 
-**A DOSBox frontend for the [Internet Archive MS-DOS games
-collection](https://archive.org/details/softwarelibrary_msdos_games)**
+***The games launcher I
+[promised](https://github.com/rtts/ialauncher/blob/main/ialauncher/scenes/__init__.py#L99-L153)
+my nine-year-old self.***
 
-IA Launcher is a graphical games launcher for all those gorgeous
-MS-DOS games from yestermillenium. It uses the Internet Archive to
-download games on-the-fly and DOSBox to play them offline. Visit the
-[IA Launcher website](https://ialauncher.created.today/index.htm) for
-a list of all the included games.
+IA Launcher lets you browse and play a carefully curated collection of
+[3000 MS-DOS games](https://ialauncher.created.today/games.htm). It
+comes with custom start commands for each game, patches to skip the
+copy protection, and even some fixes for
+[decades-old bugs](https://github.com/rtts/ialauncher/commit/c3d8c07f51396815875fbe35a68952056e104510).
 
-![Screenshot of IA Launcher](https://i.imgur.com/WQhGrQy.jpg)
+If you stay absolutely still, it turns into a screensaver that
+downloads and plays random games for up to
+[1 hour](https://github.com/rtts/ialauncher/blob/main/games/Skunny%20Kart/metadata.ini#L15)
+each, slowly accumulating the entire collection (140 GB). This takes
+months, but still consumes the Internet Archive's precious resources,
+so please consider donating at https://archive.org/donate
 
-
-Features
---------
-
-- Batteries included! Thousands of games playable out-of-the-box.
-- Graphical user interface for quickly browsing through title screens.
-- Seamlessly downloads games from a curated library of game URLs.
-- Custom startup logic for all included games.
-- Saves state such as savegames and settings for each game.
+![Screenshot of IA Launcher](https://ialauncher.created.today/imgur.jpg)
 
 
 Installation
@@ -43,121 +41,24 @@ outdated, so don't use it until it's been brought up-to-date again.)
 
 ### Windows
 
-Download and run [ialauncher-3.0.0-amd64.msi](https://rtts.eu/ialauncher-3.0.0-amd64.msi),
-which already includes all of the above!
+Simply download and run
+[ialauncher-3.0.0-amd64.msi](https://rtts.eu/ialauncher-3.0.0-amd64.msi).
+
+Windows itself is also [included](https://github.com/rtts/win311) as a
+playable game.
 
 
-Special Keys
-------------
+Usage
+-----
 
 - Arrow keys: navigate
 - Minus: zoom out
 - Plus: zoom in
-- Space: autoplay game
 - Enter: play game
+- Space: autoplay game
+- Ctrl-F9: quit DOSBox
 - A-Z: start filtering
 - Backspace: clear the filter
-- Tab: Toggle favorites
-- Esc: quit
-
-During gameplay, you should also be familiar with the [DOSBox Special
-Keys](https://github.com/dosbox-staging/dosbox-staging/wiki/Special-keys).
-The most important key is `Ctrl-F9`, which exits DOSBox and returns
-to IA Launcher.
-
-
-Troubleshooting
----------------
-
-### Help! My game doesn't run correctly / has no sound!
-
-Welcome to the world of MS-DOS where you are constantly fighting with
-IRQ values, memory managers and setup programs. Thankfully, the
-default DOSBox configuration runs nearly all DOS games perfectly out
-of the box. Also, all the games in the `games` directory have custom
-DOSBox configurations (where needed) and startup commands in their
-`metadata.ini` files. However, you will certainly end up in situations
-where you have to reconfigure a game. Try the following:
-
-- Press Alt-Enter to start DOSBox with the game directory mounted as
-  the `C:` drive.
-- Use the `dir` command to see which files are present.
-- Use the `cd` command to change to the game subdirectory, if needed.
-- Look for a file named `install.{bat,exe,com}`,
-  `setsound.{bat,exe,com}` or `setup.{bat,exe,com}` and execute it.
-
-Hopefully, the setup utility will allow you to change the sound card
-parameters. For starters, try these values:
-
-Sound card: Sound Blaster 16 and/or AdLib\
-Address/port: 220\
-IRQ: 7\
-DMA: 1
-
-
-### Help! My game doesn't run at all!
-
-Each game's metadata, including the command that starts the game, is
-stored in the game's `metadata.ini` file. In many cases IA Launcher
-provides the needed commands to install and set up the game when run
-for the first time. However, in other cases the commands listed in
-`metadata.ini` assume the installation was already done with default
-settings. In these cases, try the following:
-
-- Press Alt-Enter to start DOSBox with the game directory mounted as
-  the `C:` drive.
-- Type `dosbox.bat` and press Enter. This attempts to start the game.
-- Type `type dosbox.bat` to see how IA Launcher attempts to start the game.
-- (Optional) Type `mount a .` to mount the game's directory as the
-  floppy drive, because many games assume they are being installed
-  from a floppy disk.
-- (Optional) Type `a:` to switch to the mounted floppy drive.
-- Type `install` and follow the installation procedure, accepting all
-  the default values.
-
-After the installation has finished, try launching the game again and
-hopefully the default startup command will now work. If not, keep
-reading...
-
-
-### Help! The default startup command is incorrect!
-
-Here is how you can change the command(s) that launch a game. Read
-carefully, this will be on the exam:
-
-- Press Alt-Enter to start DOSBox with the game directory mounted as
-  the `C:` drive.
-- Find the command(s) that launch the game, and verify that the game
-  launches correctly.
-
-Then put those commands in the `emulator_start` variable inside the
-game's `metadata.ini`. The next time you launch the game, they will be
-run automatically.
-
-More advanced logic can be created with batch file syntax. As an
-example, here is the contents of `emulator_start` for the game SimCity
-2000:
-
-    if exist sc2000 goto run
-    mount a .
-    a:
-    install
-    :run
-    cd sc2000
-    sc2000
-
-You can also [mount CD images](https://www.dosbox.com/wiki/MOUNT) and
-get CD audio while playing:
-
-    imgmount d Quake.cue -t iso
-    if exist quake goto run
-    d:
-    install
-    :run
-    cd quake
-    quake
-
-If you used Git to clone this repository, you will notice that the
-previous steps will leave unstaged changes in your working tree. You
-are encouraged to create a pull request for those changes, so together
-we can make IA Launcher even better!
+- Tab: toggle favorites
+- Esc: toggle screensaver
+- Ctrl-Q: quit
