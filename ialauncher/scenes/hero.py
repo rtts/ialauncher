@@ -102,8 +102,12 @@ class Hero(Browse):
 
     @override
     def escape(self) -> NextScene:
-        """Start the screensaver, unless Escape is still held from another scene."""
-        return None if self.escape_held else super().escape()
+        """Stop the slideshow for good and start the screensaver, once released."""
+        if self.escape_held:
+            return None
+        self.after_screensaver = False
+        self.set_slideshow(enabled=False)
+        return super().escape()
 
     @override
     def stop(self) -> None:
