@@ -38,7 +38,7 @@ window_size = [640, 480]
 
 
 def run(scene: NextScene, title: str = "Game", *, fullscreen: bool = True) -> None:
-    """Initialize pygame, except audio until needed, and run the scenes."""
+    """Initialize pygame and run the scenes."""
     pg.mixer.pre_init(44100, -16, 2, allowedchanges=0)
     pg.display.init()
     pg.font.init()
@@ -48,10 +48,14 @@ def run(scene: NextScene, title: str = "Game", *, fullscreen: bool = True) -> No
     screen = set_mode(fullscreen=fullscreen)
     while scene:
         pg.event.clear()
-        held_keys.clear()
+
+        # Forget held keys that aren't pressed at the moment.
+        pressed = pg.key.get_pressed()
+        held_keys.intersection_update([key for key in held_keys if pressed[key]])
+
         vga.buffer.clear()
-        scene = scene._run(screen)  # noqa: SLF001 - the only caller
-        if pg.event.peek(pg.QUIT):  # Also when it quit and returned a scene
+        scene = scene._run(screen)  # noqa: SLF001
+        if pg.event.peek(pg.QUIT):
             break
 
 
