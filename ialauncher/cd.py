@@ -205,12 +205,16 @@ class Jukebox(Thread):
         if games_dir is None:
             return []
         excluded = {game.identifier for game in gamelist.all_games if not game.jukebox}
-        cds = [
-            CD(path, identifier)
-            for path in games_dir.glob("*/**/*")
-            if path.suffix.lower() == ".cue"
-            and (identifier := path.relative_to(games_dir).parts[0]) not in excluded
-        ]
+        cds = []
+        for path in games_dir.glob("*/**/*"):
+            if self.stopped.is_set():
+                # Starfield has quit, so should we.
+                return []
+            if path.suffix.lower() != ".cue":
+                continue
+            identifier = path.relative_to(games_dir).parts[0]
+            if identifier not in excluded:
+                cds.append(CD(path, identifier))
         return [cd for cd in cds if cd.playlist]
 
     def run(self) -> None:
@@ -218,7 +222,7 @@ class Jukebox(Thread):
         sources: list[CD | Escalier] = [*self.cds()]
         if options.games_dir is not None:
             sources.append(Escalier(options.games_dir))
-        while sources:
+        while sources and not self.stopped.is_set():
             source = random.choice(sources)  # noqa: S311
             index = random.randrange(len(source.playlist))  # noqa: S311
             item = source.playlist[index]
