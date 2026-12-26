@@ -9,7 +9,7 @@ IA Launcher lets you browse and play a carefully curated collection of
 [3000 MS-DOS games](https://ialauncher.created.today/games.htm). It
 comes with custom start commands for each game, patches to skip the
 copy protection, and even some fixes for
-[decades-old bugs](https://github.com/rtts/ialauncher/commit/c3d8c07f51396815875fbe35a68952056e104510).
+[decades-old bugs](https://github.com/rtts/ialauncher/commit/c3d8c07f51396815875fbe35a68952056e104510)!
 
 If you stay absolutely still, it turns into a screensaver that
 downloads and plays random games for up to
