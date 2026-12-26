@@ -15,6 +15,7 @@ from typing import override
 
 import pygame as pg
 
+from ialauncher.cache import Cached
 from ialauncher.config import write_option
 from ialauncher.game import Game
 from ialauncher.watcher import MetadataWatcher
@@ -44,23 +45,28 @@ class Gamelist:
         self.watcher: MetadataWatcher | None = None
         self.rotation = random.uniform(0, SHUFFLES)  # noqa: S311
 
-    def add(self, game_dir: Path, metadata: dict[str, str] | None = None) -> None:
-        """Add the game in the given directory, without its title screen."""
-        self.all_games.append(Game(game_dir, metadata))
+    def add(self, game_dir: Path, cached: Cached | None = None) -> None:
+        """Add the game in the given directory, with its thumbnails if cached."""
+        metadata, image = cached or (None, None)
+        game = Game(game_dir, metadata)
+        if image:
+            game.create_thumbnails(image)
+        self.all_games.append(game)
 
     def sort(self) -> None:
         """Sort the games by identifier, ignoring case."""
         self.all_games.sort(key=lambda game: game.identifier.lower())
 
     def load_titlescreens(self) -> None:
-        """Load the title screens in the background."""
+        """Load the title screens that weren't cached in the background."""
         count = len(self.games)
         order = dict.fromkeys(
             (self.current_game + sign * step) % count
             for step in range(count // 2 + 1)
             for sign in (-1, 1)
         )
-        self.loader = GameLoader([self.games[i] for i in order])
+        games = [self.games[i] for i in order if not self.games[i].thumbnails]
+        self.loader = GameLoader(games)
         self.loader.start()
 
     def stop_loading(self) -> None:

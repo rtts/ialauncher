@@ -10,11 +10,12 @@ from pathlib import Path
 
 import games
 from ialauncher import options
+from ialauncher.cache import write_cache
 from ialauncher.cleanup import cleanup
 from ialauncher.config import read_games_dir, read_options, write_option
 from ialauncher.emulator import has_opengl
 from ialauncher.engine import run
-from ialauncher.game import Game, write_metadata_cache
+from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes.loading import Loading
 from ialauncher.utils import show_error
@@ -126,14 +127,7 @@ def launch() -> None:
     args = parser.parse_args()
 
     if args.build_cache:
-        games_dir = Path(games.__file__).parent
-        cache = {
-            path.name: dict(Game(path).config["metadata"])
-            for path in games_dir.iterdir()
-            if (path / "metadata.ini").exists()
-        }
-        write_metadata_cache(games_dir, cache)
-        print("Done!")
+        build_cache()
         return
 
     if args.cleanup:
@@ -169,6 +163,14 @@ def launch() -> None:
         gamelist.stop_watching()
     if options.games_dir and not args.slurp:
         save_state()
+
+
+def build_cache() -> None:
+    """Write the metadata and title screens of all games to a single file."""
+    games_dir = Path(games.__file__).parent
+    paths = [ini.parent for ini in sorted(games_dir.glob("*/metadata.ini"))]
+    write_cache(games_dir, [Game(path) for path in paths])
+    print("Done!")
 
 
 def save_state() -> None:

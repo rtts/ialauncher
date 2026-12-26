@@ -8,12 +8,7 @@ from configparser import RawConfigParser, SectionProxy
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ialauncher.game import (
-    METADATA_DIR,
-    downloaded_filenames,
-    read_metadata_cache,
-    write_metadata_cache,
-)
+from ialauncher.game import METADATA_DIR, downloaded_filenames
 
 DATADIRS = ("dosbox_drive_c", "scummvm_data", "qemu_data")
 
@@ -214,8 +209,7 @@ def execute(plan: Plan) -> None:
 
 
 def update_sizes(sizes: list[tuple[str, str, int]]) -> None:
-    """Replace the sizes in metadata.ini and in the metadata cache, if any."""
-    cache = read_metadata_cache(METADATA_DIR)
+    """Replace the sizes in metadata.ini."""
     for name, _, actual in sizes:
         ini = METADATA_DIR / name / "metadata.ini"
         text = ini.read_text(encoding="utf-8")
@@ -223,7 +217,3 @@ def update_sizes(sizes: list[tuple[str, str, int]]) -> None:
             r"^size = .*$", f"size = {actual}", text, count=1, flags=re.MULTILINE
         )
         ini.write_text(text, encoding="utf-8", newline="\n")
-        if name in cache:
-            cache[name]["size"] = str(actual)
-    if cache:
-        write_metadata_cache(METADATA_DIR, cache)

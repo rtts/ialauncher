@@ -2,7 +2,6 @@
 
 import configparser
 import glob
-import json
 import os
 import shlex
 import shutil
@@ -12,7 +11,6 @@ import traceback
 from collections import deque
 from collections.abc import Callable
 from configparser import RawConfigParser
-from contextlib import suppress
 from pathlib import Path
 from threading import Event, Thread
 from time import monotonic
@@ -25,7 +23,7 @@ from zipfile import ZipFile
 import pygame as pg
 
 import games
-from ialauncher import __version__, config, options
+from ialauncher import __version__, cache, config, options
 from ialauncher.emulator import (
     NO_WINDOW,
     get_dosbox_command,
@@ -42,7 +40,6 @@ type Engine = Literal["dosbox", "scummvm", "qemu"]
 QUICK_EXIT = 3  # seconds
 OUTPUT_LINES = 5
 DOSBOX_FAILED = pg.event.custom_type()
-METADATA_CACHE = "metadata.json"
 METADATA_DIR = Path(games.__file__).parent
 
 # Browsers make Windows fetch missing root certificates, Python doesn't.
@@ -243,7 +240,7 @@ class Game:
         self.dosbox_settings[key] = value
 
     def save_metadata(self, key: str, value: str) -> None:
-        """Save the value and missing DOSBox defaults to metadata.ini and the cache."""
+        """Save the value and missing DOSBox defaults to metadata.ini."""
         metadata = dict(self.config["metadata"])
         if self.engine == "dosbox":
             missing = {k: v for k, v in DOSBOX_DEFAULTS.items() if k not in metadata}
@@ -258,7 +255,6 @@ class Game:
             "w", encoding="utf-8", newline="\n"
         ) as f:
             self.config.write(f)
-        self.update_cache()
 
         # Remember where I was.
         file = config.where_was_i_file()
@@ -274,17 +270,13 @@ class Game:
         if metadata == dict(self.config["metadata"]):
             return False
         self.configure(given=metadata)
-        self.update_cache()
         return True
 
-    def update_cache(self) -> None:
-        """Update the metadata of this game in the cache, if it's there."""
-        cache = read_metadata_cache(self.path.parent)
-        if self.identifier in cache:
-            cache[self.identifier] = dict(self.config["metadata"])
-            write_metadata_cache(self.path.parent, cache)
-
     def load_titlescreen(self) -> None:
+        """Load the title screen, and create its thumbnails."""
+        self.create_thumbnails(pg.image.load(self.titlescreen))
+
+    def create_thumbnails(self, image: pg.Surface) -> None:
         """Create thumbnails.
 
         Title screens keep their original size, so that they scale up
@@ -292,7 +284,6 @@ class Game:
         The thumbnails appear all at once, so that another thread can
         load them while this one draws them.
         """
-        image = pg.image.load(self.titlescreen)
         width, height = image.get_size()
         thumbnails = {(width, height): image}
         image = image.convert(24)
@@ -445,7 +436,7 @@ class DOSBox(Emulator):
         super().run()
         seconds = monotonic() - started
 
-        if not (game.path.parent / METADATA_CACHE).exists():
+        if not (game.path.parent / cache.FILENAME).exists():
             return
         if self.autorun and seconds < QUICK_EXIT and not self.stopped:
             message = (
@@ -717,21 +708,6 @@ def link_or_copy(source: Path, dest: Path) -> None:
         dest.hardlink_to(source)
     except OSError:
         shutil.copy(source, dest)
-
-
-def read_metadata_cache(games_dir: Path) -> dict[str, dict[str, str]]:
-    """Return the cached metadata of all games, or nothing if it can't be read."""
-    try:
-        return json.loads((games_dir / METADATA_CACHE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def write_metadata_cache(games_dir: Path, cache: dict[str, dict[str, str]]) -> None:
-    """Cache the metadata of all games, unless the games are read-only."""
-    with suppress(OSError):
-        file = games_dir / METADATA_CACHE
-        file.write_text(json.dumps(cache, indent=4), encoding="utf-8")
 
 
 def user_agent(*, autoplay: bool) -> str:

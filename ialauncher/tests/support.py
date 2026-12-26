@@ -10,7 +10,7 @@ import tempfile
 import threading
 import unittest
 from collections import defaultdict
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from inspect import GEN_SUSPENDED, getgeneratorstate, isgeneratorfunction
 from pathlib import Path
 from typing import Any, ClassVar, override
@@ -20,6 +20,7 @@ import pygame as pg
 
 import games as gd
 from ialauncher import __main__, bios, cd, config, engine, options, scenes, utils
+from ialauncher.cache import Cached
 from ialauncher.cga import cga
 from ialauncher.cheats import cheats
 from ialauncher.game import DOSBOX_FAILED, Download, Emulator, Game, Unzip
@@ -41,21 +42,24 @@ load_games = loading.Loading.load_games
 
 
 @functools.cache
-def find_games(games_dir: Path) -> dict[str, dict[str, str] | None]:
-    """Find the games once, like a metadata cache without the metadata."""
-    return {
-        entry.name: None
-        for entry in games_dir.iterdir()
-        if (entry / "metadata.ini").exists()
-    }
+def find_games(games_dir: Path) -> list[str]:
+    """Find the names of the games once."""
+    return [
+        entry.name for entry in games_dir.iterdir() if (entry / "metadata.ini").exists()
+    ]
+
+
+def find_cache(games_dir: Path) -> tuple[list[str], Iterator[Cached]]:
+    """Find the games once, like a cache with only their names."""
+    return find_games(games_dir), iter(())
 
 
 def add_game_once(
-    gamelist: Gamelist, game_dir: Path, metadata: dict[str, str] | None = None
+    gamelist: Gamelist, game_dir: Path, cached: Cached | None = None
 ) -> None:
     """Add a copy of the game, so that only the first test loads it."""
     if game_dir not in games:
-        add_game(gamelist, game_dir, metadata)
+        add_game(gamelist, game_dir, cached)
         games[game_dir] = copy.copy(gamelist.all_games[-1])
     else:
         gamelist.all_games.append(copy.copy(games[game_dir]))
@@ -299,7 +303,7 @@ class HeadlessTestCase(unittest.TestCase):
         self.enterContext(mock.patch.object(pg.time, "Clock", Clock))
         self.enterContext(mock.patch.object(bios, "tune", return_value=None))
         self.enterContext(mock.patch.object(cd.Esprit, "download", side_effect=OSError))
-        self.enterContext(mock.patch.object(loading, "read_metadata_cache", find_games))
+        self.enterContext(mock.patch.object(loading, "read_cache", find_cache))
         self.enterContext(
             mock.patch.object(loading.Loading, "load_games", load_many_games)
         )

@@ -9,6 +9,15 @@ PYTHON_VERSION=3.14.8
 DOSBOX_VERSION=0.83.0
 DOSBOX_SHA256=725b915e325a6d410ce30a10989fd492fdad07f6611fff40ff77f160478810f4
 
+missing=()
+for command in wine wineboot curl git unzip xorriso; do
+    command -v "$command" >/dev/null || missing+=("$command")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "Please install these first: ${missing[*]}" >&2
+    exit 1
+fi
+
 export WINEDEBUG=-all
 prefix="${WINEPREFIX:-$HOME/.wine}"
 pydir="Python$(echo "${PYTHON_VERSION%.*}" | tr -d .)"
@@ -18,7 +27,11 @@ trap 'rm -rf "$work"' EXIT
 
 if [ ! -f "$python" ]; then
     echo "Installing Python $PYTHON_VERSION in $prefix ..."
-    wineboot -i >/dev/null 2>&1
+    if ! wineboot -i >"$work/wineboot.log" 2>&1; then
+        cat "$work/wineboot.log" >&2
+        echo "Wine could not create $prefix" >&2
+        exit 1
+    fi
     installer="python-$PYTHON_VERSION-amd64.exe"
     curl -sSfL -o "$work/$installer" \
         "https://www.python.org/ftp/python/$PYTHON_VERSION/$installer"
@@ -33,8 +46,8 @@ echo "Copying source files ..."
 mkdir "$work/src"
 git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$work/src"
 
-echo "Writing the metadata of all games ..."
-(cd "$work/src" && python3 -c 'import games, pathlib; games.write_metadata(pathlib.Path("games/metadata.json"))')
+echo "Writing the metadata and title screens of all games ..."
+(cd "$work/src" && wine "$python" -m ialauncher --build-cache)
 
 mkdir -p dist
 zip="dosbox-staging-windows-x64-v$DOSBOX_VERSION.zip"

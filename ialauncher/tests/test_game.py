@@ -14,7 +14,12 @@ from urllib.error import HTTPError, URLError
 from zipfile import ZipFile
 
 from ialauncher import __version__, game, options
-from ialauncher.game import CERTIFICATE_HINT, Download, Game, Unzip
+from ialauncher.game import (
+    CERTIFICATE_HINT,
+    Download,
+    Game,
+    Unzip,
+)
 
 URL = "https://example.com/games/Example%20Game%20%281992%29.zip"
 MESSAGE = "Failed to download Example Game (1992).zip\n\n{}"

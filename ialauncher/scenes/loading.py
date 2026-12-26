@@ -16,10 +16,11 @@ import pygame as pg
 
 import games as gd
 from ialauncher import audio
+from ialauncher.cache import read_cache
 from ialauncher.config import read_option
 from ialauncher.emulator import EmulatorError, get_dosbox
 from ialauncher.engine import NextScene
-from ialauncher.game import MetadataError, downloaded_filenames, read_metadata_cache
+from ialauncher.game import MetadataError, downloaded_filenames
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import TitleScreen
 from ialauncher.scenes.dissolve import Dissolve
@@ -39,12 +40,9 @@ class Loading(TitleScreen):
         """Find all games in the metadata cache, or else in their directories."""
         self.slurp = slurp
         self.games_dir = Path(gd.__file__).parent
-        cache = read_metadata_cache(self.games_dir)
-        self.todo: list[tuple[Path, dict[str, str] | None]] = [
-            (self.games_dir / identifier, metadata)
-            for identifier, metadata in cache.items()
-        ] or [
-            (entry, None)
+        names, self.cached = read_cache(self.games_dir)
+        self.todo = [self.games_dir / name for name in reversed(names)] or [
+            entry
             for entry in self.games_dir.iterdir()
             if (entry / "metadata.ini").exists()
         ]
@@ -129,8 +127,7 @@ class Loading(TitleScreen):
     def load_games(self, number_of_games: int) -> None:
         """Load the next N games."""
         while self.todo and number_of_games:
-            path, metadata = self.todo.pop()
-            gamelist.add(path, metadata)
+            gamelist.add(self.todo.pop(), next(self.cached, None))
             number_of_games -= 1
 
     def download_game(self, number_of_games: int) -> None:
@@ -141,8 +138,7 @@ class Loading(TitleScreen):
                 return
             self.downloading = None
         while self.todo and number_of_games:
-            path, _ = self.todo.pop()
-            gamelist.add(path)
+            gamelist.add(self.todo.pop())
             game = gamelist.games[-1]
             files = downloaded_filenames(game.urls, game.gamedir.parent)
             if not all(file.is_file() for file in files):
