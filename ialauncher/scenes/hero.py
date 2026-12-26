@@ -44,6 +44,7 @@ class Hero(Browse):
         self.after_screensaver = bool(
             screensaver and game and options.autoplay and Autoplay.qualifies(game)
         )
+        self.escape_held = False
         self.cache: dict[tuple[Game, tuple[int, int], int | None], pg.Surface] = {}
         self.handlers: dict[int, Callable[[], None]] = {
             pg.K_RIGHT: gamelist.next_game,
@@ -55,6 +56,7 @@ class Hero(Browse):
     @override
     def start(self) -> NextScene:
         """Start the slideshow timer if needed."""
+        self.escape_held = pg.key.get_pressed()[pg.K_ESCAPE]
         self.set_slideshow(enabled=self.slideshow_running)
         return super().start()
 
@@ -80,6 +82,8 @@ class Hero(Browse):
         if ctrl and (scene := TIMED_KEYS.get(event.key)):
             reset = scene is Record and bool(event.mod & pg.KMOD_SHIFT)
             return self.play_timed(scene, reset=reset)
+        if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
+            self.escape_held = False
         if event.type != ADVANCE:
             return super().handle(event)
         game = gamelist.get_current_game()
@@ -95,6 +99,11 @@ class Hero(Browse):
         if game and autoplay:
             then = self.download_and_autoplay(game, then, aborted=CRTon(Hero()))
         return CRToff(then)
+
+    @override
+    def escape(self) -> NextScene:
+        """Start the screensaver, unless Escape is still held from another scene."""
+        return None if self.escape_held else super().escape()
 
     @override
     def stop(self) -> None:

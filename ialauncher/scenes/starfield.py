@@ -71,6 +71,7 @@ class Starfield(Scene):
         self.chance = 1 / (options.mtbc * FPS) if options.mtbc else 0
         self.jukebox = Jukebox()
         self.then: NextScene = None
+        self.escape_held = False
         self.turn_x = self.turn_y = 0.0
         self.flights: list[tuple[Star, droste.Flight]] = []
         self.candidates: list[Star] = []
@@ -78,6 +79,7 @@ class Starfield(Scene):
     @override
     def start(self) -> NextScene:
         """Fill the field with stars, unless draw() did, and start the music."""
+        self.escape_held = pg.key.get_pressed()[pg.K_ESCAPE]
         if not self.stars:
             self.populate()
         self.jukebox.start()
@@ -209,13 +211,17 @@ class Starfield(Scene):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Exit on Escape, add center star on Space."""
+        """Exit on Escape, once released, and add center star on Space."""
+        if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
+            self.escape_held = False
         if event.type != pg.KEYDOWN:
             return None
         if event.key == pg.K_SPACE:
             self.add_center_star(0.75)
             return None
-        return self.referrer if event.key == pg.K_ESCAPE else None
+        if event.key == pg.K_ESCAPE and not self.escape_held:
+            return self.referrer
+        return None
 
     def steer(self) -> None:
         """Turn the stars with the arrow keys, easing up and down exponentially."""
