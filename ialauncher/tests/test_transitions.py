@@ -330,7 +330,7 @@ class TestScreensaver(HeadlessTestCase):
 
     def test_exit(self) -> Script:
         """Stars > exit > Hero."""
-        yield from self.expect(Stars(Grid()), self.exit_stars)
+        yield from self.expect(Stars(), self.exit_stars)
 
 
 class TestEdit(HeadlessTestCase):

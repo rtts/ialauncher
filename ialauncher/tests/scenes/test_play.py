@@ -1,7 +1,11 @@
 """Play and Autoplay: playing a game, by hand or for a while."""
 
+from unittest import mock
+
 import pygame as pg
 
+from ialauncher.emulator import EmulatorError
+from ialauncher.game import Game
 from ialauncher.scenes import BLACK
 from ialauncher.scenes.play import Autoplay, Play
 from ialauncher.scenes.record import Record
@@ -47,6 +51,16 @@ class TestPlay(HeadlessTestCase):
         self.emulators[0].exit("Illegal function call")
         yield from self.wait_until_quit()
         self.assertEqual(self.errors, ["Illegal function call"])
+
+    def test_no_emulator(self) -> Script:
+        """A missing ScummVM or QEMU shows the error, and Play continues."""
+        self.enterContext(
+            mock.patch.object(Game, "start", side_effect=EmulatorError("Oops"))
+        )
+        yield Play(self.game("ready"), End())
+        yield from self.wait_until_quit()
+        self.assertEqual(self.errors, ["Oops"])
+        self.assertEqual(self.trace, ["Play", "End"])
 
 
 class TestAutoplay(HeadlessTestCase):

@@ -14,24 +14,50 @@ import pygame as pg
 
 from ialauncher import options
 
-# Only on Windows, NO_WINDOW will have a non-zero value.
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+TIMEOUT = 30
+DOSBOX_ERROR = """\
+DOSBox could not be found on your system.
+
+Please visit https://www.dosbox-staging.org/ to learn more
+about DOSBox and to download the correct installer for your
+operating system.
+
+Alternatively, if you installed DOSBox in a non-standard
+location, add it to PATH or start IA Launcher like this:
+
+    ialauncher --dosbox path/to/dosbox"""
 MINIMUM_OPENGL = 3, 3
 GL_VERSION = 0x1F02
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class EmulatorError(Exception):
     """The emulator is not installed."""
 
 
-@cache
 def get_dosbox_command() -> list[str]:
     """Return the command that runs DOSBox."""
+    return get_dosbox()[0]
+
+
+def get_dosbox_config_dir() -> Path | None:
+    """Return DOSBox Staging's configuration directory, if known."""
+    return get_dosbox()[1]
+
+
+@cache
+def get_dosbox() -> tuple[list[str], Path | None]:
+    """Return DOSBox's command and configuration directory, or raise EmulatorError."""
+    command = find_dosbox()
+    return command, find_dosbox_config_dir(command)
+
+
+def find_dosbox() -> list[str]:
+    """Return the first DOSBox command that works, or raise EmulatorError."""
     if options.dosbox_executable:
         return get_executable("DOSBox", options.dosbox_executable)
     return get_command(
-        "DOSBox",
-        "https://www.dosbox-staging.org/",
+        DOSBOX_ERROR,
         [
             *bundled_candidates(),
             ["dosbox"],
@@ -48,8 +74,7 @@ def get_scummvm_command() -> list[str]:
     if options.scummvm_executable:
         return get_executable("ScummVM", options.scummvm_executable)
     return get_command(
-        "ScummVM",
-        "https://www.scummvm.org/",
+        "ScummVM could not be found on your system.",
         [
             ["scummvm"],
             ["/Applications/ScummVM.app/Contents/MacOS/scummvm"],
@@ -64,8 +89,7 @@ def get_qemu_command() -> list[str]:
     if options.qemu_executable:
         return get_executable("QEMU", options.qemu_executable)
     return get_command(
-        "QEMU",
-        "https://www.qemu.org/",
+        "QEMU could not be found on your system.",
         [["qemu-system-i386"], *windows_candidates("qemu*/qemu-system-i386.exe")],
     )
 
@@ -89,25 +113,19 @@ def get_dosbox_options() -> list[str]:
     return args
 
 
-@cache
-def get_dosbox_config_dir() -> Path | None:
-    """Return DOSBox Staging's configuration directory."""
+def find_dosbox_config_dir(command: list[str]) -> Path | None:
+    """Return the directory that DOSBox prints, or raise EmulatorError if it fails."""
     try:
         result = subprocess.run(  # noqa: S603
-            [*get_dosbox_command(), "--printconf"],
+            [*command, "--printconf"],
             capture_output=True,
             check=True,
             text=True,
-            timeout=3,
+            timeout=TIMEOUT,
             creationflags=NO_WINDOW,
         )
-    except (
-        EmulatorError,
-        OSError,
-        subprocess.CalledProcessError,
-        subprocess.TimeoutExpired,
-    ):
-        return None
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        raise EmulatorError(DOSBOX_ERROR) from e
     lines = result.stdout.splitlines()
     return Path(lines[0].strip()).parent if lines else None
 
@@ -160,26 +178,12 @@ def macos_candidates(command: list[str]) -> Iterator[list[str]]:
         yield command
 
 
-def get_command(name: str, url: str, candidates: Iterable[list[str]]) -> list[str]:
+def get_command(error: str, candidates: Iterable[list[str]]) -> list[str]:
     """Return the first candidate command that works, or raise EmulatorError."""
-    command = find_command(candidates)
-    if command is None:
-        msg = f"""
-This game needs {name} to play, but {name} could not be
-found on your system.
-
-Please visit {url} to learn more about
-{name} and to download the correct installer for your
-operating system.
-
-Alternatively, if you installed {name} in a non-standard
-location, set the PATH environment variable to point to the
-{name} directory, or start IA Launcher like this:
-
-    ialauncher --{name.lower()} path/to/{name.lower()}
-        """
-        raise EmulatorError(msg)
-    return command
+    for command in candidates:
+        if works(command):
+            return command
+    raise EmulatorError(error)
 
 
 def get_executable(name: str, path: str) -> list[str]:
@@ -194,16 +198,11 @@ def get_executable(name: str, path: str) -> list[str]:
     if not works(command):
         option = f"--{name.lower()}"
         msg = f"""
-This game needs {name} to play, but {path},
+{name} could not be started, because {path},
 given with {option}, could not be run.
         """
         raise EmulatorError(msg)
     return command
-
-
-def find_command(candidates: Iterable[list[str]]) -> list[str] | None:
-    """Return the first candidate command that works, or None."""
-    return next((command for command in candidates if works(command)), None)
 
 
 def works(command: list[str]) -> bool:
@@ -213,7 +212,7 @@ def works(command: list[str]) -> bool:
             [*command, "--version"],
             capture_output=True,
             check=True,
-            timeout=10,
+            timeout=TIMEOUT,
             creationflags=NO_WINDOW,
         )
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):

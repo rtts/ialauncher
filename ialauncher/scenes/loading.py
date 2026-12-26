@@ -9,6 +9,7 @@ the loading time to double as a benchmark.
 
 from contextlib import suppress
 from pathlib import Path
+from threading import Thread
 from typing import TYPE_CHECKING, override
 
 import pygame as pg
@@ -16,6 +17,7 @@ import pygame as pg
 import games as gd
 from ialauncher import audio
 from ialauncher.config import read_option
+from ialauncher.emulator import EmulatorError, get_dosbox
 from ialauncher.engine import NextScene
 from ialauncher.game import MetadataError, downloaded_filenames, read_metadata_cache
 from ialauncher.gamelist import gamelist
@@ -48,20 +50,27 @@ class Loading(TitleScreen):
         ]
         self.total = len(self.todo)
         self.downloading: Game | None = None
+        self.dosbox_check = Thread(target=self.check_dosbox, daemon=True)
+        self.dosbox_error = ""
         super().__init__()
 
     @override
     def start(self) -> NextScene:
-        """Open the audio device."""
+        """Open the audio device, and check DOSBox in the background."""
         audio.keep_open()
+        self.dosbox_check.start()
         return None
 
     @override
     def update(self) -> NextScene:
         """Load (or in slurp mode, download) games and draw the progress.
 
-        Quit if a game has invalid metadata.
+        Quit if DOSBox doesn't work or a game has invalid metadata.
         """
+        checking = self.dosbox_check.is_alive()
+        if self.dosbox_error:
+            show_error(self.dosbox_error)
+            return False
         try:
             if self.slurp:
                 # Loading doesn't cap the frame rate and the download
@@ -69,16 +78,19 @@ class Loading(TitleScreen):
                 # prevent 100% CPU.
                 self.clock.tick(30)
 
-                self.download_game(30)
+                if not checking:
+                    self.download_game(30)
             else:
                 self.load_games(30)
         except MetadataError as e:
             show_error(str(e))
             return False
         if not self.todo and not self.downloading:
-            return self.done()
+            if not checking:
+                return self.done()
+            self.clock.tick(30)
         finished = self.total - len(self.todo) - bool(self.downloading)
-        self.draw_progress(finished / self.total)
+        self.draw_progress(finished / max(self.total, 1))
         return None
 
     @override
@@ -106,6 +118,13 @@ class Loading(TitleScreen):
     def get_events(self) -> list[pg.event.Event]:
         """Uncap the frame rate."""
         return pg.event.get()
+
+    def check_dosbox(self) -> None:
+        """Find DOSBox, and remember the error if it doesn't work."""
+        try:
+            get_dosbox()
+        except EmulatorError as e:
+            self.dosbox_error = str(e).strip()
 
     def load_games(self, number_of_games: int) -> None:
         """Load the next N games."""

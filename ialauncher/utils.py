@@ -1,14 +1,8 @@
 """Helper functions."""
 
 import ssl
-from typing import TYPE_CHECKING
 
 import pygame as pg
-
-from ialauncher.emulator import EmulatorError
-
-if TYPE_CHECKING:
-    from ialauncher.game import Game
 
 GRID_MARGIN = 1 / 60
 ASPECT_RATIO = 4 / 3
@@ -70,16 +64,6 @@ def show_error(message: str) -> None:
     """Show the error to the user."""
     print(message)
     pg.display.message_box("IA Launcher", message, message_type="error")
-
-
-def find_emulator(game: "Game") -> bool:
-    """Return whether the game's emulator is correctly installed."""
-    try:
-        game.get_emulator()
-    except EmulatorError as e:
-        show_error(str(e).strip())
-        return False
-    return True
 
 
 def tls_context() -> ssl.SSLContext:

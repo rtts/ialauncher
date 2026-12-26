@@ -6,9 +6,9 @@ from typing import override
 import pygame as pg
 
 from ialauncher import vga
-from ialauncher.emulator import EmulatorError, get_dosbox_command
+from ialauncher.emulator import EmulatorError
 from ialauncher.engine import NextScene
-from ialauncher.game import EMULATOR_FAILED, Emulator, Game
+from ialauncher.game import DOSBOX_FAILED, Emulator, Game
 from ialauncher.scenes import BLACK, LIGHT_GRAY, Blackout, Scene
 from ialauncher.utils import TEXT_MODE, show_error
 
@@ -48,9 +48,13 @@ class Play(Blackout):
         if self.emulator is None:
             if not self.game.is_ready():  # Downloading or unzipping failed
                 return self.then
-            self.emulator = self.game.emulator = self.game.start(
-                autorun=self.autorun, autoplay=self.autoplay
-            )
+            try:
+                self.emulator = self.game.emulator = self.game.start(
+                    autorun=self.autorun, autoplay=self.autoplay
+                )
+            except EmulatorError as e:
+                show_error(str(e).strip())
+                return self.then
             if not self.wait:
                 return self.then
         super().update()
@@ -58,7 +62,7 @@ class Play(Blackout):
             self.draw_now_playing()
         if self.emulator.is_alive():
             return None
-        for event in pg.event.get(EMULATOR_FAILED):
+        for event in pg.event.get(DOSBOX_FAILED):
             self.handle(event)
         return self.then
 
@@ -71,7 +75,7 @@ class Play(Blackout):
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
         """Show the error when the game exits suspiciously quickly."""
-        if event.type == EMULATOR_FAILED:
+        if event.type == DOSBOX_FAILED:
             show_error(event.message)
         return None
 
@@ -124,10 +128,4 @@ class Autoplay(Play):
             return False
         if not game.autoplay:
             return False
-        if game.engine != "dosbox" or not game.emulator_start:
-            return False
-        try:
-            get_dosbox_command()
-        except EmulatorError:
-            return False
-        return True
+        return game.engine == "dosbox" and bool(game.emulator_start)

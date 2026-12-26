@@ -17,7 +17,7 @@ from ialauncher.scenes.download import Download
 from ialauncher.scenes.play import Autoplay, Play
 from ialauncher.scenes.record import Record
 from ialauncher.scenes.unzip import Unzip
-from ialauncher.utils import find_emulator, letterbox, sharp_scale
+from ialauncher.utils import letterbox, sharp_scale
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -186,8 +186,6 @@ class Hero(Browse):
         if game is None or game.is_running() or not game.is_downloaded():
             return None
         if scene is Autoplay and not Autoplay.qualifies(game):
-            return None
-        if not find_emulator(game):
             return None
         if reset:
             game.reset()

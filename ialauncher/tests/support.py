@@ -7,6 +7,7 @@ import random
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from collections import defaultdict
 from collections.abc import Callable, Generator
@@ -21,8 +22,7 @@ import games as gd
 from ialauncher import __main__, bios, cd, config, engine, options, scenes, utils
 from ialauncher.cga import cga
 from ialauncher.cheats import cheats
-from ialauncher.emulator import EmulatorError
-from ialauncher.game import EMULATOR_FAILED, Download, Emulator, Game, Unzip
+from ialauncher.game import DOSBOX_FAILED, Download, Emulator, Game, Unzip
 from ialauncher.gamelist import Gamelist, gamelist
 from ialauncher.scenes import browse, crt, download, loading, play, stars, unzip
 
@@ -184,7 +184,7 @@ class FakeEmulator(Emulator):
     def exit(self, error: str | None = None) -> None:
         """Exit, after reporting the error, if any."""
         if error:
-            pg.event.post(pg.event.Event(EMULATOR_FAILED, message=error))
+            pg.event.post(pg.event.Event(DOSBOX_FAILED, message=error))
         self.running = False
 
 
@@ -204,6 +204,14 @@ def finish_sound() -> None:
         if pg.time.get_ticks() > deadline:
             break
         pg.time.wait(10)
+
+
+def finish_jukeboxes() -> None:
+    """Stop the jukeboxes, and wait for them while their downloads are still fake."""
+    for thread in threading.enumerate():
+        if isinstance(thread, cd.Jukebox):
+            thread.stop()
+            thread.join()
 
 
 def screen() -> pg.Surface:
@@ -306,6 +314,7 @@ class HeadlessTestCase(unittest.TestCase):
         self.fake_stars()
         self.addCleanup(stop_timers)
         self.addCleanup(finish_sound)
+        self.addCleanup(finish_jukeboxes)
         self.addCleanup(cga.set_palette, None)
         cheats.typed = ""
         random.seed(0)
@@ -404,7 +413,6 @@ class HeadlessTestCase(unittest.TestCase):
             return changed
 
         self.enterContext(mock.patch.object(Game, "start", start))
-        self.enterContext(mock.patch.object(Game, "get_emulator", lambda _: []))
         self.enterContext(mock.patch.object(Game, "reload_metadata", lambda _: True))
         self.enterContext(
             mock.patch.object(
@@ -412,17 +420,11 @@ class HeadlessTestCase(unittest.TestCase):
             )
         )
         self.enterContext(mock.patch.object(Gamelist, "changed_games", changed_games))
-        self.enterContext(mock.patch.object(play, "get_dosbox_command"))
+        self.enterContext(mock.patch.object(loading, "get_dosbox"))
 
     def fake_stars(self) -> None:
-        """Fake stars.exe, which starts unless the test says it can't."""
-        self.stars_start = True
+        """Fake stars.exe."""
         self.stars_launched = 0
-
-        def get_dosbox_command() -> list[str]:
-            if not self.stars_start:
-                raise EmulatorError
-            return []
 
         def popen(*_: object, **__: object) -> subprocess.Popen[bytes]:
             self.stars_launched += 1
@@ -431,9 +433,7 @@ class HeadlessTestCase(unittest.TestCase):
             return process
 
         fake_subprocess = mock.Mock(Popen=popen)
-        self.enterContext(
-            mock.patch.object(stars, "get_dosbox_command", get_dosbox_command)
-        )
+        self.enterContext(mock.patch.object(stars, "get_dosbox_command", list))
         self.enterContext(mock.patch.object(stars, "get_dosbox_options", list))
         self.enterContext(mock.patch.object(stars, "subprocess", fake_subprocess))
 

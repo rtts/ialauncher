@@ -6,7 +6,7 @@ import pygame as pg
 
 from ialauncher import options, vga
 from ialauncher.engine import NextScene
-from ialauncher.game import EMULATOR_FAILED, Game, MetadataError
+from ialauncher.game import DOSBOX_FAILED, Game, MetadataError
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import (
     BLACK,
@@ -22,7 +22,7 @@ from ialauncher.scenes.download import Download
 from ialauncher.scenes.play import Autoplay
 from ialauncher.scenes.starfield import Starfield
 from ialauncher.scenes.unzip import Unzip
-from ialauncher.utils import find_emulator, show_error
+from ialauncher.utils import show_error
 
 COMMAND_KEYS = {pg.K_SPACE} | GRID_LARGER | GRID_SMALLER
 ARROW_KEYS = {pg.K_RIGHT, pg.K_LEFT, pg.K_DOWN, pg.K_UP}
@@ -95,7 +95,7 @@ class Browse(Scene):
             next_scene = None if busy else self.screensaver()
         elif event.type == BLINK:
             self.dot_phase = (self.dot_phase + 1) % len(DOT_PULSE)
-        elif event.type == EMULATOR_FAILED:
+        elif event.type == DOSBOX_FAILED:
             show_error(event.message)
         elif event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
             next_scene = self.handle_mouse(event)
@@ -159,7 +159,7 @@ class Browse(Scene):
 
     def start_game(self, game: Game, mod: int) -> NextScene:
         """Start the game, after resetting it with Shift."""
-        if game.is_running() or not find_emulator(game):
+        if game.is_running():
             return None
         if mod & pg.KMOD_SHIFT:
             game.reset()

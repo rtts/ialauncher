@@ -89,18 +89,18 @@ def launch() -> None:
     )
     parser.add_argument(
         "--dosbox",
-        metavar="PATH",
-        help="Run DOSBox from PATH instead of looking for it",
+        metavar="FILE",
+        help="Use this DOSBox executable",
     )
     parser.add_argument(
         "--scummvm",
-        metavar="PATH",
-        help="Run ScummVM from PATH instead of looking for it",
+        metavar="FILE",
+        help="Use this ScummVM executable",
     )
     parser.add_argument(
         "--qemu",
-        metavar="PATH",
-        help="Run QEMU from PATH instead of looking for it",
+        metavar="FILE",
+        help="Use this QEMU executable",
     )
     parser.add_argument(
         "--slurp",

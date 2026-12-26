@@ -1,9 +1,11 @@
 """Loading: loading all games behind a progress bar."""
 
+from threading import Event
 from unittest import mock
 
 import pygame as pg
 
+from ialauncher.emulator import EmulatorError
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import loading as loading_module
 from ialauncher.scenes.hero import Hero
@@ -28,6 +30,32 @@ class TestLoading(HeadlessTestCase):
         yield None
         yield from self.wait_for(Hero)
         self.assertEqual(self.trace, ["Loading", "Install", "Dissolve", "Hero"])
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_dosbox_error(self) -> Script:
+        """Without a working DOSBox, the app shows the error and quits."""
+        self.enterContext(
+            mock.patch.object(
+                loading_module, "get_dosbox", side_effect=EmulatorError("Oops")
+            )
+        )
+        yield Loading()
+        yield from self.wait_until_quit()
+        self.assertEqual(self.errors, ["Oops"])
+        self.assertEqual(self.trace, ["Loading"])
+
+    def test_slow_dosbox(self) -> Script:
+        """Loading waits for DOSBox."""
+        ready = Event()
+        self.addCleanup(ready.set)
+        self.enterContext(mock.patch.object(loading_module, "get_dosbox", ready.wait))
+        loading = Loading()
+        yield loading
+        for _ in range(100):
+            self.assertIs((yield None), loading)
+        self.assertEqual(loading.todo, [])
+        ready.set()
+        yield from self.wait_for(Hero)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_slurp(self) -> Script:

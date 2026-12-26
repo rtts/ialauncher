@@ -4,15 +4,10 @@ import subprocess
 from pathlib import Path
 from typing import override
 
-from ialauncher.emulator import (
-    NO_WINDOW,
-    EmulatorError,
-    get_dosbox_command,
-    get_dosbox_options,
-)
+from ialauncher.emulator import NO_WINDOW, get_dosbox_command, get_dosbox_options
 from ialauncher.engine import NextScene
 from ialauncher.gamelist import gamelist
-from ialauncher.scenes import Blackout, Scene, hero
+from ialauncher.scenes import Blackout, hero
 
 
 class Stars(Blackout):
@@ -20,24 +15,15 @@ class Stars(Blackout):
 
     dosbox: subprocess.Popen[bytes]
 
-    def __init__(self, then: Scene) -> None:
-        """Prepare to run stars.exe."""
-        super().__init__()
-        self.then = then
-
     @override
     def start(self) -> NextScene:
-        """Start stars.exe, or return if DOSBox can't be found."""
-        try:
-            dosbox = get_dosbox_command()
-        except EmulatorError:
-            return self.then
+        """Start stars.exe."""
         options = [
             *get_dosbox_options(),
             *["--set", "dos_rate=host", "--set", "vsync=on"],
             *["-c", "@mixer pcspeaker 100 /noshow"],
         ]
-        command = [*dosbox, "stars.exe", *options, "-exit"]
+        command = [*get_dosbox_command(), "stars.exe", *options, "-exit"]
         self.dosbox = subprocess.Popen(  # noqa: S603
             command, cwd=Path(__file__).parent, creationflags=NO_WINDOW
         )

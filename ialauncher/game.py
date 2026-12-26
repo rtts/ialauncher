@@ -10,7 +10,7 @@ import ssl
 import subprocess
 import traceback
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from configparser import RawConfigParser
 from contextlib import suppress
 from pathlib import Path
@@ -41,7 +41,7 @@ type Engine = Literal["dosbox", "scummvm", "qemu"]
 
 QUICK_EXIT = 3  # seconds
 OUTPUT_LINES = 5
-EMULATOR_FAILED = pg.event.custom_type()
+DOSBOX_FAILED = pg.event.custom_type()
 METADATA_CACHE = "metadata.json"
 METADATA_DIR = Path(games.__file__).parent
 
@@ -49,21 +49,11 @@ METADATA_DIR = Path(games.__file__).parent
 CERTIFICATE_HINT = (
     "Visit https://archive.org/ in your web browser and then try again, it might help."
 )
-ROMS = {
-    "mt32": (
-        "mt32-roms",
-        # With two dots, as he says, for a double dose of his pimping.
-        (
-            "https://archive.org/download/"
-            "mame-versioned-roland-mt-32-and-cm-32l-rom-files/"
-            "MT-32_and_CM-32L_MAME-Versioned_ROM_files..zip"
-        ),
-    ),
-    "soundcanvas": (
-        "soundcanvas-roms/SC-55-v1.21",
-        "https://archive.org/download/roland-sc-55-series-roms/sc55_1.21.zip",
-    ),
-}
+SC55_URL = "https://cors.archive.org/cors/roland-sc-55-series-roms/sc55_1.21.zip"
+MT32_URL = (
+    "https://cors.archive.org/cors/mame-versioned-roland-mt-32-and-cm-32l-rom-files/"
+    "MT-32_and_CM-32L_MAME-Versioned_ROM_files..zip"
+)
 HOMEPAGE = "https://ialauncher.created.today/"
 
 NOT_APPLICABLE = "n/a"
@@ -152,14 +142,6 @@ class Game:
         """Return the directory that DOSBox mounts as drive C."""
         return self.gamedir / self.root
 
-    def get_emulator(self) -> list[str]:
-        """Return the emulator's command, or raise EmulatorError."""
-        if self.engine == "scummvm":
-            return get_scummvm_command()
-        if self.engine == "qemu":
-            return get_qemu_command()
-        return get_dosbox_command()
-
     def start(self, *, autorun: bool = True, autoplay: bool = False) -> "Emulator":
         r"""Start the game and return the thread that runs the emulator.
 
@@ -183,10 +165,7 @@ class Game:
         if self.engine == "scummvm":
             return self.start_scummvm(autorun=autorun)
         if self.engine == "qemu":
-            thread = Emulator(self, [*get_qemu_command(), *QEMU_ARGS])
-            thread.env = {**os.environ, "SDL_RENDER_SCALE_QUALITY": "linear"}
-            thread.start()
-            return thread
+            return self.start_qemu()
 
         dosbox = get_dosbox_command()
         dosbox_args = [".", *get_dosbox_options()]
@@ -248,6 +227,13 @@ class Game:
             args.extend([*self.scummvm_args, self.scummvm_game])
 
         thread = Emulator(self, [*scummvm, *args])
+        thread.start()
+        return thread
+
+    def start_qemu(self) -> "Emulator":
+        """Start the game with QEMU."""
+        thread = Emulator(self, [*get_qemu_command(), *QEMU_ARGS])
+        thread.env = {**os.environ, "SDL_RENDER_SCALE_QUALITY": "linear"}
         thread.start()
         return thread
 
@@ -347,20 +333,18 @@ class Game:
             for file in downloaded_filenames(self.urls, self.gamedir.parent)
         )
 
-    def missing_roms(self) -> list[tuple[Path, str]]:
-        """Return where the missing SC-55 and MT-32 ROMs go, and their URLs."""
+    def missing_roms(self) -> dict[Path, str]:
+        """Return the URLs of the missing SC-55 and MT-32 ROMs by directory."""
         config_dir = get_dosbox_config_dir() if self.engine == "dosbox" else None
         if config_dir is None:
-            return []
-        return [
-            (config_dir / directory, url)
-            for device, (directory, url) in ROMS.items()
-            if device == "soundcanvas" or device in (self.emulator_start or "")
-            if not any((config_dir / directory).glob("*.*"))
-        ]
+            return {}
+        roms = {config_dir / "soundcanvas-roms" / "SC-55-v1.21": SC55_URL}
+        if "mt32" in (self.emulator_start or ""):
+            roms[config_dir / "mt32-roms"] = MT32_URL
+        return {path: url for path, url in roms.items() if not any(path.glob("*.*"))}
 
     def is_running(self) -> bool:
-        """Return whether the game's emulator is running."""
+        """Return whether the game is running."""
         return self.emulator is not None and self.emulator.is_alive()
 
     def reset(self) -> None:
@@ -473,7 +457,7 @@ class DOSBox(Emulator):
             if self.returncode:
                 output = "\n".join(self.output)
                 message += f"\n\nDOSBox exited with code {self.returncode}:\n{output}"
-            pg.event.post(pg.event.Event(EMULATOR_FAILED, message=message))
+            pg.event.post(pg.event.Event(DOSBOX_FAILED, message=message))
 
 
 class Job(Thread):
@@ -534,13 +518,13 @@ class Download(Job):
         gamedir: Path,
         *,
         size: int | None = None,
-        roms: Iterable[tuple[Path, str]] = (),
+        roms: dict[Path, str] | None = None,
         autoplay: bool = False,
     ) -> None:
         """Prepare to download the URLs next to gamedir, and any missing ROMs."""
         super().__init__(urls, gamedir)
         self.size = size
-        self.roms = roms
+        self.roms = roms or {}
         self.autoplay = autoplay
         self.user_agent = user_agent(autoplay=autoplay)
         self.downloaded = 0
@@ -583,7 +567,7 @@ class Download(Job):
                 self.report(0, 0)
                 self.request(u, dest)
                 print(" done!")
-        for romdir, url in self.roms:
+        for romdir, url in self.roms.items():
             self.download_roms(romdir, url)
         self.progress = 1.0
 

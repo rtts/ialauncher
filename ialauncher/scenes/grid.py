@@ -30,7 +30,6 @@ from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.unzip import Unzip
 from ialauncher.utils import (
     ASPECT_RATIO,
-    find_emulator,
     grid_margin,
     letterbox,
     sharp_scale,
@@ -85,7 +84,7 @@ class Grid(Browse):
         # Wait until key repeats stop before launching stars.exe
         if self.stars_pending and not held_keys:
             self.stars_pending = False
-            return Stars(self)
+            return Stars()
         return super().update()
 
     @override
@@ -111,9 +110,7 @@ class Grid(Browse):
     def autoplay(self) -> NextScene:
         """Download the current game if needed, and autoplay it alongside the grid."""
         game = gamelist.get_current_game()
-        if game is None or not Autoplay.qualifies(game):
-            return None
-        if game.is_running() or not find_emulator(game):
+        if game is None or game.is_running() or not Autoplay.qualifies(game):
             return None
         return self.download_and_autoplay(game, self, aborted=self, wait=False)
 
