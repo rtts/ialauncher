@@ -41,6 +41,7 @@ QUICK_EXIT = 3  # seconds
 OUTPUT_LINES = 5
 DOSBOX_FAILED = pg.event.custom_type()
 METADATA_DIR = Path(games.__file__).parent
+DATADIR = "data"
 
 # Browsers make Windows fetch missing root certificates, Python doesn't.
 CERTIFICATE_HINT = (
@@ -120,24 +121,26 @@ class Game:
         }
         self.memsize = metadata.get("memsize")
         self.machine = metadata.get("machine")
-        self.datadir = {"scummvm": "scummvm_data", "qemu": "qemu_data"}.get(
-            self.engine, "dosbox_drive_c"
-        )
         self.root = metadata.get("root", "")
         self.join = metadata.get("join", "")
 
     @property
     def gamedir(self) -> Path:
-        """Return the directory the game is unzipped into."""
+        """Return the directory the game is downloaded into."""
         if options.games_dir is None:
             msg = "The games directory is not set."
             raise RuntimeError(msg)
-        return options.games_dir / self.identifier / self.datadir
+        return options.games_dir / self.identifier
+
+    @property
+    def datadir(self) -> Path:
+        """Return the directory the game is unzipped into."""
+        return self.gamedir / DATADIR
 
     @property
     def drive_c(self) -> Path:
         """Return the directory that DOSBox mounts as drive C."""
-        return self.gamedir / self.root
+        return self.datadir / self.root
 
     def start(self, *, autorun: bool = True, autoplay: bool = False) -> "Emulator":
         r"""Start the game and return the thread that runs the emulator.
@@ -304,19 +307,18 @@ class Game:
     def is_ready(self) -> bool:
         """Return whether the game has been downloaded and unzipped."""
         unzipping = self.unzip_thread is not None and self.unzip_thread.is_alive()
-        return self.gamedir.is_dir() and not unzipping
+        return self.datadir.is_dir() and not unzipping
 
     def is_stale(self) -> bool:
         """Return whether the game was unzipped without its current root or join."""
-        return self.gamedir.is_dir() and not (
-            self.drive_c.is_dir() and (self.gamedir / self.join).is_dir()
+        return self.datadir.is_dir() and not (
+            self.drive_c.is_dir() and (self.datadir / self.join).is_dir()
         )
 
     def is_downloaded(self) -> bool:
         """Return whether the game has been downloaded or unzipped."""
         return self.is_ready() or all(
-            file.is_file()
-            for file in downloaded_filenames(self.urls, self.gamedir.parent)
+            file.is_file() for file in downloaded_filenames(self.urls, self.gamedir)
         )
 
     def missing_roms(self) -> dict[Path, str]:
@@ -337,7 +339,7 @@ class Game:
         """Delete the downloaded game, including its saved state."""
         if not self.is_ready():
             return
-        shutil.rmtree(self.gamedir, ignore_errors=True)
+        shutil.rmtree(self.datadir, ignore_errors=True)
 
     def download(self, *, autoplay: bool = False) -> None:
         """Start downloading the game in a new thread."""
@@ -375,7 +377,7 @@ class Emulator(Thread):
         """Prepare to run the game with the given emulator command."""
         self.game = game
         self.command = command
-        self.cwd = game.gamedir
+        self.cwd = game.datadir
         self.output: deque[str] = deque(maxlen=OUTPUT_LINES)
         self.returncode = 0
         self.process: subprocess.Popen[str] | None = None
@@ -453,7 +455,8 @@ class Job(Thread):
         """Prepare to work on the downloaded files of the URLs."""
         self.urls = urls
         self.gamedir = gamedir
-        self.files = downloaded_filenames(urls, gamedir.parent)
+        self.datadir = gamedir / DATADIR
+        self.files = downloaded_filenames(urls, gamedir)
         self.filename = ""
         self.action = ""
         self.failed = False
@@ -507,7 +510,7 @@ class Download(Job):
         roms: dict[Path, str] | None = None,
         autoplay: bool = False,
     ) -> None:
-        """Prepare to download the URLs next to gamedir, and any missing ROMs."""
+        """Prepare to download the URLs into gamedir, and any missing ROMs."""
         super().__init__(urls, gamedir)
         self.size = size
         self.roms = roms or {}
@@ -630,9 +633,9 @@ class Unzip(Job):
     def __init__(
         self, urls: list[str], gamedir: Path, *, extract: bool, join: str = ""
     ) -> None:
-        """Prepare to unzip the downloaded files into gamedir, or join inside it."""
+        """Prepare to unzip the downloaded files into datadir, or join inside it."""
         super().__init__(urls, gamedir)
-        self.dest = gamedir / join
+        self.dest = self.datadir / join
         self.daemon = False
         self.should_extract = extract
 
@@ -651,7 +654,7 @@ class Unzip(Job):
     @override
     def clean_up(self) -> None:
         """Remove the partially unzipped game."""
-        shutil.rmtree(self.gamedir, ignore_errors=True)
+        shutil.rmtree(self.datadir, ignore_errors=True)
 
     def unpack(
         self, action: str, archive: Path, method: Callable[[Path], None]

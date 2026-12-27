@@ -87,7 +87,7 @@ class TestDownload(unittest.TestCase):
     def user_agent(self, *, autoplay: bool) -> str:
         """Fetch with a fake connection, and return the User-Agent it was sent."""
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        download = Download([URL], directory / "dosbox_drive_c", autoplay=autoplay)
+        download = Download([URL], directory, autoplay=autoplay)
         response = mock.MagicMock()
         response.__enter__.return_value.headers = {}
         response.__enter__.return_value.read.return_value = b""
@@ -122,7 +122,7 @@ class TestDownload(unittest.TestCase):
             (games / name / "metadata.ini").write_text(f"[metadata]\nurl = {url}\n")
         other = games / "Other" / "Example Game (1992).zip"
         other.write_text("PK")
-        download = Download([URL], games / "Game" / "dosbox_drive_c")
+        download = Download([URL], games / "Game")
         with (
             mock.patch.object(game, "METADATA_DIR", games),
             mock.patch.object(Download, "request") as request,
@@ -147,48 +147,48 @@ class TestUnzip(unittest.TestCase):
     """The thread that unzips a game."""
 
     def setUp(self) -> None:
-        """Make a directory for the downloaded files and the game directory."""
+        """Make a directory for the downloaded files and the data directory."""
         self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.gamedir = self.dir / "dosbox_drive_c"
+        self.datadir = self.dir / "data"
 
     def unzip(self, filename: str) -> Unzip:
         """Unzip the downloaded file, and return the thread."""
         unzip = Unzip(
-            [f"https://example.com/games/{filename}"], self.gamedir, extract=False
+            [f"https://example.com/games/{filename}"], self.dir, extract=False
         )
         with contextlib.redirect_stdout(io.StringIO()):
             unzip.run()
         return unzip
 
     def test_unzip(self) -> None:
-        """A zip file is unzipped into the game directory."""
+        """A zip file is unzipped into the data directory."""
         with ZipFile(self.dir / "GAME.ZIP", "w") as f:
             f.writestr("GAME/GAME.EXE", "MZ")
         self.assertIsNone(self.unzip("GAME.ZIP").error)
-        self.assertEqual((self.gamedir / "GAME" / "GAME.EXE").read_text(), "MZ")
+        self.assertEqual((self.datadir / "GAME" / "GAME.EXE").read_text(), "MZ")
 
     def test_link(self) -> None:
-        """A file that isn't an archive is linked into the game directory."""
+        """A file that isn't an archive is linked into the data directory."""
         (self.dir / "GAME.EXE").write_text("MZ")
         self.assertIsNone(self.unzip("GAME.EXE").error)
-        self.assertTrue((self.gamedir / "GAME.EXE").samefile(self.dir / "GAME.EXE"))
+        self.assertTrue((self.datadir / "GAME.EXE").samefile(self.dir / "GAME.EXE"))
 
     def test_copy(self) -> None:
         """The file is copied instead where hard links aren't possible."""
         (self.dir / "GAME.EXE").write_text("MZ")
         with mock.patch("pathlib.Path.hardlink_to", side_effect=OSError):
             self.assertIsNone(self.unzip("GAME.EXE").error)
-        self.assertEqual((self.gamedir / "GAME.EXE").read_text(), "MZ")
-        self.assertFalse((self.gamedir / "GAME.EXE").samefile(self.dir / "GAME.EXE"))
+        self.assertEqual((self.datadir / "GAME.EXE").read_text(), "MZ")
+        self.assertFalse((self.datadir / "GAME.EXE").samefile(self.dir / "GAME.EXE"))
 
     def test_corrupt(self) -> None:
-        """A corrupt zip file fails, and leaves no game directory behind."""
-        self.gamedir.mkdir()
+        """A corrupt zip file fails, and leaves no data directory behind."""
+        self.datadir.mkdir()
         (self.dir / "GAME.ZIP").write_text("Not a zip")
         self.assertRegex(
             self.unzip("GAME.ZIP").error or "", "^Failed to unzip GAME.ZIP"
         )
-        self.assertFalse(self.gamedir.exists())
+        self.assertFalse(self.datadir.exists())
 
     def test_failed_copy(self) -> None:
         """Copying can fail too, with the full error."""
@@ -221,7 +221,7 @@ class TestGame(unittest.TestCase):
         self.enterContext(mock.patch.object(options, "games_dir", games_dir))
         metadata = {"title": "Game", "year": "1990", "url": "https://example.com/G.ZIP"}
         game = Game(games_dir / "game", metadata)
-        game.gamedir.mkdir(parents=True)
+        game.datadir.mkdir(parents=True)
         release = threading.Event()
         with mock.patch.object(Unzip, "work", lambda _: release.wait()):
             thread = game.unzip()

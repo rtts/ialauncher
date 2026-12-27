@@ -15,7 +15,7 @@ import zlib
 from pathlib import Path
 
 GAME = Path(__file__).resolve().parent.parent
-PAK = GAME / "dosbox_drive_c" / "AJACK" / "ITD_RESS.PAK"
+PAK = GAME / "data" / "AJACK" / "ITD_RESS.PAK"
 OUTPUT = GAME / "title.png"
 BACKGROUND, FONT = 2, 1  # ITD_RESS.PAK entries
 TITLE = "Jack", "in the Dark"

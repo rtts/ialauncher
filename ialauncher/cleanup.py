@@ -8,9 +8,7 @@ from configparser import RawConfigParser, SectionProxy
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ialauncher.game import METADATA_DIR, downloaded_filenames
-
-DATADIRS = ("dosbox_drive_c", "scummvm_data", "qemu_data")
+from ialauncher.game import DATADIR, METADATA_DIR, downloaded_filenames
 
 
 @dataclass
@@ -87,15 +85,14 @@ def make_plan(games_dir: Path) -> Plan:
             entry
             for entry in gamedir.iterdir()
             if not (entry.is_file() and entry.name in names)
-            and not (entry.is_dir() and entry.name in DATADIRS)
+            and not (entry.is_dir() and entry.name == DATADIR)
         )
         present = [file for file in files if file.is_file()]
         candidates += present
         candidates += [
-            gamedir / datadir / file.name
+            gamedir / DATADIR / file.name
             for file in present
-            for datadir in DATADIRS
-            if (gamedir / datadir / file.name).is_file()
+            if (gamedir / DATADIR / file.name).is_file()
         ]
         if files and len(present) == len(files) and "size" in meta:
             actual = sum(file.stat().st_size for file in files)

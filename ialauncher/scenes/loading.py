@@ -140,7 +140,7 @@ class Loading(TitleScreen):
         while self.todo and number_of_games:
             gamelist.add(self.todo.pop())
             game = gamelist.games[-1]
-            files = downloaded_filenames(game.urls, game.gamedir.parent)
+            files = downloaded_filenames(game.urls, game.gamedir)
             if not all(file.is_file() for file in files):
                 self.downloading = game
                 game.download()

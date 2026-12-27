@@ -130,7 +130,7 @@ class Browse(Scene):
     def play(self, mod: int) -> NextScene:
         """Download the current game if needed and start it.
 
-        With Ctrl, delete the gamedir if it exists, or create it if it
+        With Ctrl, delete the datadir if it exists, or create it if it
         doesn't exist. The UI calls this "Add to / Remove from favorites".
         """
         game = gamelist.get_current_game()
@@ -141,7 +141,7 @@ class Browse(Scene):
         return self.start_game(game, mod)
 
     def add_or_remove(self, game: Game) -> NextScene:
-        """Delete the gamedir if it exists, or get the game ready if it doesn't."""
+        """Delete the datadir if it exists, or get the game ready if it doesn't."""
         if game.is_ready():
             game.reset()
             self.show_message("REMOVED FROM FAVORITES")
