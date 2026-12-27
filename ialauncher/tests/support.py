@@ -429,6 +429,9 @@ class HeadlessTestCase(unittest.TestCase):
         )
         self.enterContext(mock.patch.object(Gamelist, "changed_games", changed_games))
         self.enterContext(mock.patch.object(loading, "get_dosbox"))
+        self.enterContext(
+            mock.patch("ialauncher.game.get_dosbox_config_dir", return_value=None)
+        )
 
     def fake_stars(self) -> None:
         """Fake stars.exe."""
