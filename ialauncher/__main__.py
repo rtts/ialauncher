@@ -5,7 +5,6 @@ import contextlib
 import io
 import sys
 import traceback
-from collections import Counter
 from pathlib import Path
 
 import games
@@ -19,10 +18,6 @@ from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes.loading import Loading
 from ialauncher.utils import show_error
-
-# Autoplay times left out of the histogram and the total autoplay time.
-PLACEHOLDER_AUTOPLAY_TIMES = {60, 300}
-
 
 BUG_REPORT = """\
 Congratulations! You have found a bug in IA Launcher!
@@ -114,11 +109,6 @@ def launch() -> None:
         help=argparse.SUPPRESS,
     )
     parser.add_argument(
-        "--stats",
-        action="store_true",
-        help="Print game statistics",
-    )
-    parser.add_argument(
         "--build-cache",
         action="store_true",
         help="Build metadata cache (for faster startup!)",
@@ -140,13 +130,6 @@ def launch() -> None:
         if games_dir is None:
             sys.exit("Error: no games directory configured.")
         cleanup(games_dir)
-        return
-
-    if args.stats:
-        options.games_dir = read_games_dir()
-        if options.games_dir is None:
-            sys.exit("Error: no games directory configured.")
-        print_stats(Path(games.__file__).parent)
         return
 
     set_options(args)
@@ -184,35 +167,6 @@ def save_state() -> None:
     if game := gamelist.get_current_game():
         with contextlib.suppress(OSError):
             write_option("current_game", game.identifier)
-
-
-def print_stats(games_dir: Path) -> None:
-    """Print game statistics."""
-    all_games = [
-        Game(path) for path in games_dir.iterdir() if (path / "metadata.ini").exists()
-    ]
-    print(f"\nTotal: {len(all_games)}")
-    print(f"Downloaded: {sum(game.is_downloaded() for game in all_games)}")
-    print(f"Autoplayable: {sum(bool(game.autoplay) for game in all_games)}")
-    print(f"Played: {sum(game.datadir.is_dir() for game in all_games)}")
-    if times := [
-        game.autoplay
-        for game in all_games
-        if game.autoplay and game.autoplay not in PLACEHOLDER_AUTOPLAY_TIMES
-    ]:
-        print("\nAutoplay times:")
-        print_histogram(times)
-        print(f"\nTotal autoplay time: {sum(times) / 3600:.1f} hours")
-    print()
-
-
-def print_histogram(values: list[int], bin_size: int = 10, width: int = 50) -> None:
-    """Print a histogram of the values, skipping empty bins."""
-    bins = Counter(value // bin_size * bin_size for value in values)
-    most = max(bins.values())
-    for start in sorted(bins):
-        bar = "#" * max(1, round(bins[start] * width / most))
-        print(f"{start:4}-{start + bin_size - 1:<4} {bar} {bins[start]}")
 
 
 def use_config(parser: argparse.ArgumentParser) -> None:
