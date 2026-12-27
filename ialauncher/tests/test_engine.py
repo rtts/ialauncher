@@ -122,6 +122,29 @@ class TestEngine(HeadlessTestCase):
         self.assertEqual(log, ["start", "update", "a", "b", "update"])
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
+    def test_events_between_scenes(self) -> Script:
+        """The next scene gets the last scene's resize event, but not its keys."""
+        types: list[int] = []
+
+        def leave() -> engine.NextScene:
+            pg.event.post(pg.event.Event(pg.WINDOWRESIZED))
+            pg.event.post(key(pg.K_a)[0])
+            return probe
+
+        probe = Probe([])
+        self.enterContext(
+            mock.patch.object(
+                probe, "handle", side_effect=lambda event: types.append(event.type)
+            )
+        )
+        first = Probe([])
+        self.enterContext(mock.patch.object(first, "update", leave))
+        yield first
+        yield None
+        self.assertIn(pg.WINDOWRESIZED, types)
+        self.assertNotIn(pg.KEYDOWN, types)
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
     def test_fullscreen(self) -> Script:
         """F11 switches between fullscreen and a window."""
         set_mode = self.enterContext(

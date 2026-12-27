@@ -34,6 +34,7 @@ type NextScene = Scene | Literal[False] | None
 
 QUIT_KEYS = {(pg.K_q, pg.KMOD_CTRL), (pg.K_w, pg.KMOD_CTRL), (pg.K_x, pg.KMOD_ALT)}
 EXPOSE_EVENTS = {pg.WINDOWEXPOSED, pg.VIDEOEXPOSE}
+WINDOW_EVENTS = (pg.WINDOWRESIZED, *EXPOSE_EVENTS)
 window_size = [640, 480]
 
 
@@ -47,7 +48,7 @@ def run(scene: NextScene, title: str = "Game", *, fullscreen: bool = True) -> No
     pg.display.set_caption(title)
     screen = set_mode(fullscreen=fullscreen)
     while scene:
-        pg.event.clear()
+        pg.event.get(exclude=WINDOW_EVENTS)
 
         # Forget held keys that aren't pressed at the moment.
         pressed = pg.key.get_pressed()
