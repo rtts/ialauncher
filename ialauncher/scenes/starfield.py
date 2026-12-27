@@ -42,6 +42,7 @@ LONGEST_FRAME = 100
 AXIAL_DENSITY = 1e-6
 AXIAL_WIDTH = 4
 LIFETIME = 0.71  # found by simulation
+MUTE_KEYS = {pg.K_m, pg.K_s}
 
 
 @dataclass(slots=True)
@@ -75,6 +76,8 @@ class Starfield(Scene):
         self.jukebox = Jukebox()
         self.then: NextScene = None
         self.escape_held = False
+        self.paused = False
+        self.toggle_held: int | None = None
         self.turn_x = self.turn_y = 0.0
         self.flights: list[tuple[Star, Flight]] = []
         self.candidates: list[Star] = []
@@ -123,13 +126,11 @@ class Starfield(Scene):
         # anywhere on the screen at depth z = 1, mostly near the center,
         # and moves toward the viewer at z = 0 by the same distance every
         # frame. Dividing x and y by z projects it onto the screen.
-        step = self.step
+        step = 0 if self.paused else self.step
         zoom = self.zoom
         half = step / 2
         collision_z = depth_at(height, zoom) + half
         self.steer()
-        keys = pg.key.get_pressed()
-        accelerate(sum(keys[key] * sign for key, sign in WARP_KEYS.items()), 1 / FPS)
         hit = None
         stars = []
         blits = []
@@ -166,8 +167,9 @@ class Starfield(Scene):
 
         self.distance += step
         self.stars = stars
-        self.replenish()
-        self.plan()
+        if not self.paused:
+            self.replenish()
+            self.plan()
         return None
 
     @property
@@ -215,9 +217,11 @@ class Starfield(Scene):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Exit on Escape, once released, and add center star on Space."""
+        """Handle keys."""
         if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
             self.escape_held = False
+        if event.type == pg.KEYUP and event.key == self.toggle_held:
+            self.toggle_held = None
         if event.type != pg.KEYDOWN:
             return None
         if event.key == pg.K_SPACE:
@@ -225,11 +229,27 @@ class Starfield(Scene):
             return None
         if event.key == pg.K_ESCAPE and not self.escape_held:
             return self.referrer
+        if not event.mod & pg.KMOD_SHIFT and event.key != self.toggle_held:
+            self.toggle(event.key)
         return None
 
+    def toggle(self, key: int) -> None:
+        """Toggle mute or pause, once until the key is released."""
+        if key in MUTE_KEYS:
+            options.muted = not options.muted
+            self.jukebox.update_volume()
+        elif key == pg.K_p:
+            self.paused = not self.paused
+        else:
+            return
+        self.toggle_held = key
+
     def steer(self) -> None:
-        """Turn the stars with the arrow keys, easing up and down exponentially."""
+        """Accelerate with A and Z, and turn with the arrow keys, unless paused."""
+        if self.paused:
+            return
         keys = pg.key.get_pressed()
+        accelerate(sum(keys[key] * sign for key, sign in WARP_KEYS.items()), 1 / FPS)
         self.turn_x = ramp(self.turn_x, keys[pg.K_LEFT] - keys[pg.K_RIGHT])
         self.turn_y = ramp(self.turn_y, keys[pg.K_DOWN] - keys[pg.K_UP])
         width = self.screen.get_width()

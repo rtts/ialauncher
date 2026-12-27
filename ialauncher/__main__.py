@@ -84,6 +84,11 @@ def launch() -> None:
         help="Autoplay games in the slideshow and screensaver (enabled by default)",
     )
     parser.add_argument(
+        "--muted",
+        action=argparse.BooleanOptionalAction,
+        help="Don't make a sound",
+    )
+    parser.add_argument(
         "--fullscreen",
         action=argparse.BooleanOptionalAction,
         help="Start in fullscreen mode (default) or in a window",
@@ -235,6 +240,8 @@ def set_options(args: argparse.Namespace) -> None:  # noqa: C901
         options.mtbc = max(0, args.mtbc)
     if args.autoplay is not None:
         options.autoplay = args.autoplay
+    if args.muted is not None:
+        options.muted = args.muted
     if args.dosbox is not None:
         options.dosbox_executable = args.dosbox
     if args.scummvm is not None:

@@ -101,14 +101,6 @@ class Browse(Scene):
             next_scene = self.handle_mouse(event)
         elif event.type == pg.MOUSEWHEEL:
             next_scene = self.handle_wheel(event)
-        elif (
-            event.type == pg.KEYDOWN
-            and event.mod & pg.KMOD_SHIFT
-            and pg.K_a <= event.key <= pg.K_z
-        ):
-            if event.key == pg.K_m:
-                options.muted = not options.muted
-                self.show_message("MUTED" if options.muted else "UNMUTED")
         elif event.type == pg.KEYDOWN:
             next_scene = self.handle_key(event)
         self.blink()

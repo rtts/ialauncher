@@ -276,6 +276,16 @@ class Jukebox(Thread):
         """Return the volume of the music, which is silent when muted."""
         return 0.0 if options.muted else VOLUME
 
+    def update_volume(self) -> None:
+        """Mute or unmute the music that's playing."""
+        with self.lock:
+            if not pg.mixer.get_init():
+                return
+            if self.channel is not None:
+                self.channel.set_volume(self.volume)
+            if self.music:
+                pg.mixer.music.set_volume(self.volume)
+
     def stop(self) -> None:
         """Stop the music."""
         with self.lock:

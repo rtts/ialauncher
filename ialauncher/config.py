@@ -14,6 +14,7 @@ OPTIONS = {
     "density": "getint",
     "mtbc": "getint",
     "autoplay": "getboolean",
+    "muted": "getboolean",
     "dosbox": "get",
     "scummvm": "get",
     "qemu": "get",
