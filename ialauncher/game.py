@@ -143,24 +143,14 @@ class Game:
         return self.datadir / self.root
 
     def start(self, *, autorun: bool = True, autoplay: bool = False) -> "Emulator":
-        r"""Start the game and return the thread that runs the emulator.
+        r"""Start the game and return the emulator.
 
         There are two modes:
+        1. autorun=True: Run dosbox.bat and exit DOSBox.
+        2. autorun=False: Don't run dosbox.bat and don't exit DOSBox.
 
-        1. autorun=True
-
-            Paste the contents of `emulator_start` into dosbox.bat, and
-            run it. DOSBox will exit when the game ends.
-
-        2. autorun=False
-
-            Do as above, but don't run dosbox.bat and don't exit
-            DOSBox.
-
-        The frontend allows starting the game in the second mode by pressing
-        Alt-Enter.
-
-        Raise EmulatorError if DOSBox isn't installed.
+        The frontend allows starting the game in the second mode by
+        pressing Alt-Enter.
         """
         if self.engine == "scummvm":
             return self.start_scummvm(autorun=autorun)
