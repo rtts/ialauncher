@@ -6,6 +6,7 @@ import pygame as pg
 
 from ialauncher.scenes import BLACK
 from ialauncher.scenes import starfield as starfield_module
+from ialauncher.scenes.fade import Fadein
 from ialauncher.scenes.hero import Hero
 from ialauncher.scenes.starfield import Starfield
 from ialauncher.scenes.stars import Stars
@@ -21,46 +22,37 @@ class TestStarfield(HeadlessTestCase):
         """Stars are drawn from far to near, also after adding a center star."""
         starfield = Starfield(Hero())
         yield starfield
-        yield key(pg.K_SPACE)
+        starfield.add_center_star()
+        yield None
         depths = [star.z for star in starfield.stars]
         self.assertEqual(depths, sorted(depths, reverse=True))
-        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
-
-    def test_space(self) -> Script:
-        """Space adds a star in the exact center."""
-        starfield = Starfield(Hero())
-        yield starfield
-        centered = sum(star.x == star.y == 0 for star in starfield.stars)
-        yield key(pg.K_SPACE)
-        self.assertEqual(
-            sum(star.x == star.y == 0 for star in starfield.stars), centered + 1
-        )
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_low_framerate(self) -> Script:
         """The center star collides even when a step skips its collision depth."""
         with mock.patch.object(starfield_module, "FPS", 6):
-            scene = yield Starfield(Hero())
-            scene = yield key(pg.K_SPACE)
+            starfield = Starfield(Hero())
+            scene = yield starfield
+            starfield.add_center_star()
             while isinstance(scene, Starfield):
                 scene = yield None
-        self.assertIsInstance(scene, Hero)
+        self.assertIsInstance(scene, Fadein)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
 
 class TestPlan(HeadlessTestCase):
-    """Planning flights."""
+    """Planning landings."""
 
     loaded = True
 
     def test_budget(self) -> None:
-        """Flights get a share of the frame time, but never of a very long frame."""
+        """Landings get a share of the frame time, but never of a very long frame."""
         starfield = Starfield(Hero())
         starfield.screen = pg.Surface((320, 200))
-        flight = mock.Mock(ready=False)
+        landing = mock.Mock(ready=False)
         star = starfield.star()
         starfield.stars = [star]
-        starfield.flights = [(star, flight)]
+        starfield.center, starfield.landing = star, landing
         self.enterContext(
             mock.patch.object(starfield_module.time, "perf_counter", return_value=0)
         )
@@ -68,7 +60,7 @@ class TestPlan(HeadlessTestCase):
             starfield.clock = mock.Mock()
             starfield.clock.get_time.return_value = milliseconds
             starfield.plan()
-            self.assertAlmostEqual(flight.prepare.call_args.args[0], budget)
+            self.assertAlmostEqual(landing.prepare.call_args.args[0], budget)
 
 
 class TestStars(HeadlessTestCase):

@@ -17,7 +17,7 @@ from ialauncher.scenes.browse import IDLE
 from ialauncher.scenes.crt import CRToff
 from ialauncher.scenes.dissolve import Dissolve
 from ialauncher.scenes.droste.droste.droste import Droste
-from ialauncher.scenes.droste.wormhole import Flight
+from ialauncher.scenes.droste.wormhole import Landing
 from ialauncher.scenes.edit import Edit
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
@@ -39,21 +39,14 @@ def collide(starfield: Starfield) -> Events:
 
 
 def fly(starfield: Starfield) -> Events:
-    """Add a star that collides right away, with its flight planned."""
+    """Add a star that collides right away, with its landing planned."""
     collide(starfield)
     star = starfield.stars[-1]
     for game in gamelist.games:
         game.load_titlescreen()
-    flight = Flight(star.game, letterbox(starfield.screen.get_rect()).size)
-    flight.prepare(math.inf)
-    starfield.flights.append((star, flight))
-    return None
-
-
-def steer(starfield: Starfield) -> Events:
-    """Add a star that collides right away, slightly off center as if steered."""
-    collide(starfield)
-    starfield.stars[-1].x = 0.1
+    landing = Landing(star.game, letterbox(starfield.screen.get_rect()).size)
+    landing.prepare(math.inf)
+    starfield.center, starfield.landing = star, landing
     return None
 
 
@@ -295,15 +288,15 @@ class TestScreensaver(HeadlessTestCase):
     loaded = True
 
     def test_collision(self) -> Script:
-        """Starfield > collision > Hero."""
+        """Starfield > collision > Fadein > Hero."""
         yield from self.expect(Starfield(Hero()), collide)
 
-    def test_flight(self) -> Script:
+    def test_landing(self) -> Script:
         """Starfield > collision > Wormhole > CRToff > Download > Unzip > Autoplay > Starfield."""  # noqa: E501
         self.qualify(gamelist.games[1])
         yield from self.expect(Starfield(Hero()), fly)
 
-    def test_flight_without_autoplay(self) -> Script:
+    def test_landing_without_autoplay(self) -> Script:
         """Starfield > collision > Wormhole > Hero."""
         options.autoplay = False
         yield from self.expect(Starfield(Hero()), fly)
@@ -316,10 +309,6 @@ class TestScreensaver(HeadlessTestCase):
             self.fail("The CRT stays on")
         yield from self.expect(crt_off.then, key(pg.K_ESCAPE))
         self.assertTrue(self.downloads[0].cancelled.is_set())
-
-    def test_steer(self) -> Script:
-        """Starfield > steer > Fadein > Hero."""
-        yield from self.expect(Starfield(Hero()), steer)
 
     def test_escape_to_hero(self) -> Script:
         """Starfield > escape > Hero."""

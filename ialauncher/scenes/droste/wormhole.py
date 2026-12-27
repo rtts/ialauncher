@@ -1,7 +1,6 @@
 """Title screens made of title screens - wormhole edition."""
 
 import math
-import time
 from collections.abc import Iterator
 from itertools import pairwise
 from typing import override
@@ -20,34 +19,29 @@ type Size = tuple[int, int]
 
 GAMES = 3  # 17 levels
 PIXELS = 32  # per step
-BUDGET = 0.008
-LANDING = 0.01
+TOUCHDOWN = 0.01
 
 
-class Flight:
-    """A flight through the wormhole."""
+class Landing:
+    """A precomputed landing."""
 
     def __init__(self, game: Game, size: Size) -> None:
-        """Get ready to fly into the game, with frames of the size."""
+        """Initialize."""
         self.game = game
         self.outer = game
         self.size = size
         self.layers: list[Layer] = []
         self.level = 0.0
+        self.ready = False
         self.job = self.plan()
 
     @property
-    def ready(self) -> bool:
-        """Return whether the first keyframe is rendered."""
-        return bool(self.layers and self.layers[0].keyframes)
-
-    @property
     def depth(self) -> float:
-        """Return how many levels the flight goes in."""
+        """Return how many zoom levels the landing goes through."""
         return sum(layer.depth for layer in self.layers)
 
     def plan(self) -> Iterator[None]:
-        """Match the ancestors, then render the keyframes not passed."""
+        """Match the ancestors, then render the keyframes."""
         library = get_library(
             tuple(g for g in gamelist.all_games if g.color and g.thumbnails)
         )
@@ -60,85 +54,61 @@ class Flight:
         for game in games:
             for _ in library.match_tiles(game):
                 yield
-        layers = []
         for game, center in pairwise(games):
-            layers.append(Layer(game, library.matches(game), center))
+            self.layers.append(Layer(game, library.matches(game), center))
             yield
-        self.layers = layers
-        size = self.size
-        for index, layer in enumerate(self.layers):
+        for layer in self.layers:
             for level in range(math.ceil(layer.depth)):
-                for _ in layer.render(level, size):
-                    if self.keyframe() > (index, level):
-                        break
-                    yield
+                yield from layer.render(level, self.size)
 
     def prepare(self, deadline: float) -> None:
-        """Work on the flight until the deadline, or until it's done."""
-        run(self.job, deadline)
+        """Work on the landing until the deadline, or until it's done."""
+        self.ready = run(self.job, deadline)
 
-    def position(self) -> tuple[int, float]:
-        """Return the layer at the current level, and the level in that layer."""
+    def frame(self) -> pg.Surface:
+        """Return the frame at the current level, and forget the keyframes passed."""
         level = self.level
-        for index, layer in enumerate(self.layers):
+        *passing, last = self.layers
+        for layer in passing:
             if level < layer.depth:
-                return index, level
-            level -= layer.depth
-        return len(self.layers), 0.0
-
-    def keyframe(self) -> tuple[int, int]:
-        """Return the layer and level of the keyframe the current frame is cut from."""
-        index, level = self.position()
-        return index, math.floor(level)
-
-    def frame(self) -> pg.Surface | None:
-        """Return the frame at the current level, rendering its keyframe if need be."""
-        index, level = self.position()
-        for layer in self.layers[:index]:
+                return layer.frame(level, self.size)
             layer.keyframes.clear()
-        if index == len(self.layers):
-            return None
-        layer = self.layers[index]
-        if math.floor(level) not in layer.keyframes:
-            for _ in self.job:
-                if math.floor(level) in layer.keyframes:
-                    break
-        return layer.frame(level, self.size)
+            level -= layer.depth
+        return last.frame(level, self.size)
 
 
 class Wormhole(Scene):
     """A wormhole made of title screens made of title screens."""
 
-    def __init__(self, flight: Flight, rate: float, then: NextScene) -> None:
-        """Get ready to fly in, slowing from the rate in levels per frame by LANDING."""
+    def __init__(self, landing: Landing, rate: float, then: NextScene) -> None:
+        """Initialize."""
         super().__init__()
-        self.flight = flight
-        self.frames = flight.depth / rate * -math.log(LANDING) / (1 - LANDING)
+        self.landing = landing
+        self.frames = landing.depth / rate * -math.log(TOUCHDOWN) / (1 - TOUCHDOWN)
         self.elapsed = 0
         self.then = then
 
     @override
     def start(self) -> NextScene:
-        """Clear the screen around the frames."""
+        """Clear the screen."""
         self.screen.fill(BLACK)
         return None
 
     @override
     def update(self) -> NextScene:
-        """Zoom in ever slower, and continue after arriving."""
+        """Reduce speed until touchdown."""
         self.elapsed += 1
-        progress = min(1, self.elapsed / self.frames)
-        speed = LANDING**progress
-        self.flight.level = self.flight.depth * (1 - speed) / (1 - LANDING)
-        self.flight.prepare(time.perf_counter() + BUDGET)
-        if (frame := self.flight.frame()) is None or progress == 1:
+        progress = self.elapsed / self.frames
+        if progress >= 1:
             return self.then
-        self.screen.blit(frame, letterbox(self.screen.get_rect()))
+        speed = TOUCHDOWN**progress
+        self.landing.level = self.landing.depth * (1 - speed) / (1 - TOUCHDOWN)
+        self.screen.blit(self.landing.frame(), letterbox(self.screen.get_rect()))
         return None
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Ignore the keys while flying."""
+        """Ignore all keys."""
         return None
 
 
