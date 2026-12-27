@@ -1,0 +1,17 @@
+********************
+* Preferences File *
+********************
+
+HERC		OFF
+TANDY		ON
+CGA		OFF
+EGA             OFF
+MCGA		OFF
+VGA             OFF
+
+COMPOSITE	OFF
+
+JOYSTICK	OFF
+MOUSE           ON
+
+TEXT_RATE	3
