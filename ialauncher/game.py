@@ -157,7 +157,7 @@ class Game:
         The frontend allows starting the game in the second mode by pressing
         Alt-Enter.
 
-        Raise EmulatorError if DOSBox (or ScummVM) isn't installed.
+        Raise EmulatorError if DOSBox isn't installed.
         """
         if self.engine == "scummvm":
             return self.start_scummvm(autorun=autorun)
@@ -165,7 +165,8 @@ class Game:
             return self.start_qemu()
 
         dosbox = get_dosbox_command()
-        dosbox_args = [".", *get_dosbox_options()]
+        autorun = autorun and bool(self.emulator_start)
+        dosbox_args = ["dosbox.bat" if autorun else ".", *get_dosbox_options()]
         settings = {
             **self.dosbox_settings,
             "memsize": self.memsize,
@@ -175,26 +176,20 @@ class Game:
             if value and value != NOT_APPLICABLE:
                 dosbox_args.extend(["--set", f"{key}={value}"])
 
-        # Copy patch files to C:\, including subdirectories
+        # Copy patches to c:\
         patches = self.path / "patches"
         if patches.is_dir():
             shutil.copytree(patches, self.drive_c, dirs_exist_ok=True)
 
+        # Create c:\dosbox.bat
         if self.emulator_start:
-            if autorun:
-                dosbox_args[0] = "dosbox.bat"
-                env = "set AUTOPLAY=1\n" if autoplay else ""
-                self.write_c(
-                    "dosbox.bat", f"@echo off\n{env}cls\n{self.emulator_start}\n"
-                )
+            commands = self.emulator_start.replace(
+                "mididevice mt32", "mididevice mt32\nmixer mt32 150 /noshow"
+            )
+            env = "set AUTOPLAY=1\n" if autoplay else ""
+            self.write_c("dosbox.bat", f"@echo off\n{env}cls\n{commands}\n")
 
-            else:
-                self.write_c("dosbox.bat", self.emulator_start + "\n")
-
-        else:
-            autorun = False
-
-        # Hand the game over to the DOSBox thread
+        # Hand the game over to the DOSBox thread.
         command = [*dosbox, *dosbox_args]
         thread = DOSBox(self, command, autorun=autorun)
         thread.start()
