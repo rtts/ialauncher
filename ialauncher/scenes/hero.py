@@ -9,11 +9,12 @@ from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.scenes import GRID_LARGER, GRID_SMALLER, droste, grid
+from ialauncher.scenes import GRID_LARGER, GRID_SMALLER, grid
 from ialauncher.scenes.browse import ARROW_KEYS, Browse
 from ialauncher.scenes.crt import CRToff, CRTon
 from ialauncher.scenes.dissolve import Dissolve
 from ialauncher.scenes.download import Download
+from ialauncher.scenes.droste.droste.droste import Droste
 from ialauncher.scenes.play import Autoplay, Play
 from ialauncher.scenes.record import Record
 from ialauncher.scenes.unzip import Unzip
@@ -160,7 +161,7 @@ class Hero(Browse):
             return grid.Grid()
         if event.key in GRID_SMALLER:
             game = gamelist.get_current_game()
-            return droste.Droste(game, self) if game and game.thumbnails else None
+            return Droste(game, self) if game and game.thumbnails else None
         if event.key == pg.K_RETURN:
             return self.play(event.mod)
         if event.key == pg.K_SPACE:

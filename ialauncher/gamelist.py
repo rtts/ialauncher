@@ -66,6 +66,9 @@ class Gamelist:
             for sign in (-1, 1)
         )
         games = [self.games[i] for i in order if not self.games[i].thumbnails]
+        if not games:
+            freeze()
+            return
         self.loader = GameLoader(games)
         self.loader.start()
 
@@ -255,8 +258,7 @@ class GameLoader(Thread):
     If a title screen can't be loaded, it posts LOADING_FAILED
     with the traceback, and stops.
 
-    Once all are loaded, freeze them, so that the garbage collector
-    skips them instead of dropping frames.
+    Once all are loaded, freeze them.
     """
 
     def __init__(self, games: list[Game]) -> None:
@@ -279,13 +281,18 @@ class GameLoader(Thread):
                 return
             if count % BATCH_SIZE == 0 or count == len(self.games):
                 pg.event.post(pg.event.Event(GAMES_LOADED))
-        gc.collect()
-        gc.freeze()
+        freeze()
 
     def stop(self) -> None:
         """Stop loading, and wait for the title screen being loaded."""
         self.stopped.set()
         self.join()
+
+
+def freeze() -> None:
+    """Make the garbage collector skip all games, instead of dropping frames."""
+    gc.collect()
+    gc.freeze()
 
 
 gamelist = Gamelist()

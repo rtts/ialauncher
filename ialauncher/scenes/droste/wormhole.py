@@ -13,13 +13,12 @@ from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import BLACK, Scene
 from ialauncher.scenes.droste.library import get_library, title
-from ialauncher.scenes.droste.tiles import Tiled, edges
+from ialauncher.scenes.droste.tiles import Tiled, edges, run
 from ialauncher.utils import letterbox
 
 type Size = tuple[int, int]
 
 GAMES = 3  # 17 levels
-AHEAD = 10  # levels
 PIXELS = 32  # per step
 BUDGET = 0.008
 LANDING = 0.01
@@ -47,42 +46,36 @@ class Flight:
         """Return how many levels the flight goes in."""
         return sum(layer.depth for layer in self.layers)
 
-    def plan(self) -> Iterator[bool]:
-        """Match the ancestors, then render the keyframes not passed, up to AHEAD."""
+    def plan(self) -> Iterator[None]:
+        """Match the ancestors, then render the keyframes not passed."""
         library = get_library(
             tuple(g for g in gamelist.all_games if g.color and g.thumbnails)
         )
-        yield True
+        yield
         games = [self.game]
         while len(games) < GAMES:
             games.insert(0, library.parent(games[0]))
-            yield True
+            yield
         self.outer = games[0]
         for game in games:
             for _ in library.match_tiles(game):
-                yield True
+                yield
         layers = []
         for game, center in pairwise(games):
             layers.append(Layer(game, library.matches(game), center))
-            yield True
+            yield
         self.layers = layers
         size = self.size
-        start = 0.0
         for index, layer in enumerate(self.layers):
             for level in range(math.ceil(layer.depth)):
-                while start + level > self.level + AHEAD:
-                    yield False
                 for _ in layer.render(level, size):
                     if self.keyframe() > (index, level):
                         break
-                    yield True
-            start += layer.depth
+                    yield
 
     def prepare(self, deadline: float) -> None:
-        """Work on the flight until the deadline, or until it's far enough ahead."""
-        for busy in self.job:
-            if not busy or time.perf_counter() > deadline:
-                return
+        """Work on the flight until the deadline, or until it's done."""
+        run(self.job, deadline)
 
     def position(self) -> tuple[int, float]:
         """Return the layer at the current level, and the level in that layer."""

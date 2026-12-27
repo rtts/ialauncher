@@ -14,8 +14,9 @@ from ialauncher.cd import Jukebox
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.scenes import BLACK, WARP_KEYS, WHITE, Scene, accelerate, droste, hero
+from ialauncher.scenes import BLACK, WARP_KEYS, WHITE, Scene, accelerate, hero
 from ialauncher.scenes.crt import CRToff, CRTon
+from ialauncher.scenes.droste.wormhole import Flight, Wormhole
 from ialauncher.scenes.fade import Fadein
 from ialauncher.utils import ASPECT_RATIO, letterbox, sharp_scale
 
@@ -35,7 +36,9 @@ RAMP_UP = 3
 RAMP_DOWN = 1
 SETTLED = 0.001
 RATE = 300
-BUDGET = 0.001
+SHARE = 0.2
+LARGEST_SHARE = 0.5
+LONGEST_FRAME = 100
 AXIAL_DENSITY = 1e-6
 AXIAL_WIDTH = 4
 LIFETIME = 0.71  # found by simulation
@@ -73,7 +76,7 @@ class Starfield(Scene):
         self.then: NextScene = None
         self.escape_held = False
         self.turn_x = self.turn_y = 0.0
-        self.flights: list[tuple[Star, droste.Flight]] = []
+        self.flights: list[tuple[Star, Flight]] = []
         self.candidates: list[Star] = []
 
     @override
@@ -180,7 +183,7 @@ class Starfield(Scene):
             return
         size = letterbox(self.screen.get_rect()).size
         self.flights += [
-            (star, droste.Flight(star.game, size))
+            (star, Flight(star.game, size))
             for star in self.candidates
             if star.game.thumbnails and star.game.color
         ]
@@ -191,8 +194,9 @@ class Starfield(Scene):
             if any(other is star for other in self.stars)
         ]
         self.flights.sort(key=lambda pair: pair[0].z)
-        budget = min(droste.BUDGET, BUDGET * options.warp)
-        deadline = time.perf_counter() + budget
+        share = min(LARGEST_SHARE, SHARE * options.warp)
+        frame = min(LONGEST_FRAME, self.clock.get_time())
+        deadline = time.perf_counter() + share * frame / 1000
         for star, flight in self.flights:
             flight.prepare(deadline)
             if flight.ready and star.game is not flight.outer:
@@ -253,7 +257,7 @@ class Starfield(Scene):
         then = hero.Hero(screensaver=True)
         if flight:
             arrival = self.autoplay(flight.game) if then.after_screensaver else then
-            self.then = droste.Wormhole(flight, self.growth, arrival)
+            self.then = Wormhole(flight, self.growth, arrival)
         else:
             self.then = then if hit.x == hit.y == 0 else Fadein(then, color=WHITE)
         center_x, center_y = self.screen.get_rect().center

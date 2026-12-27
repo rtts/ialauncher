@@ -77,6 +77,10 @@ class Clock:
         """Return immediately."""
         return 0
 
+    def get_time(self) -> int:
+        """Return the milliseconds of a frame at 60 frames per second."""
+        return 16
+
 
 class End(scenes.Scene):
     """The scene after the scene under test, which quits."""

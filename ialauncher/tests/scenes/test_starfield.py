@@ -48,6 +48,29 @@ class TestStarfield(HeadlessTestCase):
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
 
+class TestPlan(HeadlessTestCase):
+    """Planning flights."""
+
+    loaded = True
+
+    def test_budget(self) -> None:
+        """Flights get a share of the frame time, but never of a very long frame."""
+        starfield = Starfield(Hero())
+        starfield.screen = pg.Surface((320, 200))
+        flight = mock.Mock(ready=False)
+        star = starfield.star()
+        starfield.stars = [star]
+        starfield.flights = [(star, flight)]
+        self.enterContext(
+            mock.patch.object(starfield_module.time, "perf_counter", return_value=0)
+        )
+        for milliseconds, budget in ((0, 0), (50, 0.01), (5000, 0.02)):
+            starfield.clock = mock.Mock()
+            starfield.clock.get_time.return_value = milliseconds
+            starfield.plan()
+            self.assertAlmostEqual(flight.prepare.call_args.args[0], budget)
+
+
 class TestStars(HeadlessTestCase):
     """Stars."""
 

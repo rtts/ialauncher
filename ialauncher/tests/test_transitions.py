@@ -16,7 +16,8 @@ from ialauncher.scenes import snake
 from ialauncher.scenes.browse import IDLE
 from ialauncher.scenes.crt import CRToff
 from ialauncher.scenes.dissolve import Dissolve
-from ialauncher.scenes.droste import Droste, Flight
+from ialauncher.scenes.droste.droste.droste import Droste
+from ialauncher.scenes.droste.wormhole import Flight
 from ialauncher.scenes.edit import Edit
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
