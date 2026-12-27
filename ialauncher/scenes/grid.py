@@ -8,7 +8,6 @@ from typing import override
 
 import pygame as pg
 
-from ialauncher.bios import held_keys
 from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
@@ -28,6 +27,7 @@ from ialauncher.scenes.download import Download
 from ialauncher.scenes.play import Autoplay, Play
 from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.unzip import Unzip
+from ialauncher.scenes.wobbler import Wobbler
 from ialauncher.utils import (
     ASPECT_RATIO,
     grid_margin,
@@ -42,6 +42,7 @@ GRID_SCROLLS = {
     pg.K_UP: (-1, 0),
 }
 MIN_COLS = 2
+EASTER_EGGS = {20: Wobbler, 40: snake.Intro, 200: Stars}
 MOUSE_EXPIRED = pg.event.custom_type()
 MOUSE_TIMEOUT = 1000
 MENU_ITEMS = [
@@ -65,7 +66,6 @@ class Grid(Browse):
         self.cache: dict[tuple[Game, tuple[int, int], int | None], pg.Surface] = {}
         self.menu: Menu | None = None
         self.mouse_until = 0
-        self.stars_pending = False
         self.layout_size = 0, 0
         self.set_cursor(pg.SYSTEM_CURSOR_HAND)
 
@@ -81,10 +81,6 @@ class Grid(Browse):
             cursor = pg.SYSTEM_CURSOR_HAND
         if cursor != self.cursor:
             self.set_cursor(cursor)
-        # Wait until key repeats stop before launching stars.exe
-        if self.stars_pending and not held_keys:
-            self.stars_pending = False
-            return Stars()
         return super().update()
 
     @override
@@ -211,22 +207,15 @@ class Grid(Browse):
                 yield self.top + row * cols + col, cell
 
     def zoom(self, cols: int) -> NextScene:
-        """Change the number of columns, hand over to Hero or Snake, or run stars.exe.
-
-        Snake starts when zooming in or out reaches snake.SNAKE_COLS, and
-        stars.exe when zooming out any further isn't possible.
-        """
+        """Change the number of columns and hand over to hidden scenes."""
         if cols < MIN_COLS:
             return hero.Hero()
-        reached = self.cols != snake.SNAKE_COLS and (
-            min(self.cols, cols) <= snake.SNAKE_COLS <= max(self.cols, cols)
-        )
         old_cols = self.cols
         self.resize(cols)
-        if reached and gamelist.games:
-            return snake.Intro(self)
-        if cols > self.cols == old_cols:
-            self.stars_pending = True
+        for hidden_cols, scene in EASTER_EGGS.items():
+            reached = min(old_cols, cols) <= hidden_cols <= max(old_cols, cols)
+            if reached and old_cols != hidden_cols and gamelist.games:
+                return scene(self)
         return None
 
     def resize(self, cols: int) -> None:

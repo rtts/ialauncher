@@ -4,7 +4,6 @@ import copy
 import functools
 import os
 import random
-import subprocess
 import sys
 import tempfile
 import threading
@@ -319,7 +318,6 @@ class HeadlessTestCase(unittest.TestCase):
         self.fake_crt()
         self.fake_errors()
         self.fake_games()
-        self.fake_stars()
         self.addCleanup(stop_timers)
         self.addCleanup(finish_sound)
         self.addCleanup(finish_jukeboxes)
@@ -420,7 +418,8 @@ class HeadlessTestCase(unittest.TestCase):
             self.changed.clear()
             return changed
 
-        self.enterContext(mock.patch.object(Game, "start", start))
+        for cls in (Game, stars.StarsExe):
+            self.enterContext(mock.patch.object(cls, "start", start))
         self.enterContext(mock.patch.object(Game, "reload_metadata", lambda _: True))
         self.enterContext(
             mock.patch.object(
@@ -432,21 +431,6 @@ class HeadlessTestCase(unittest.TestCase):
         self.enterContext(
             mock.patch("ialauncher.game.get_dosbox_config_dir", return_value=None)
         )
-
-    def fake_stars(self) -> None:
-        """Fake stars.exe."""
-        self.stars_launched = 0
-
-        def popen(*_: object, **__: object) -> subprocess.Popen[bytes]:
-            self.stars_launched += 1
-            process: Any = mock.create_autospec(subprocess.Popen, instance=True)
-            process.poll.return_value = None
-            return process
-
-        fake_subprocess = mock.Mock(Popen=popen)
-        self.enterContext(mock.patch.object(stars, "get_dosbox_command", list))
-        self.enterContext(mock.patch.object(stars, "get_dosbox_options", list))
-        self.enterContext(mock.patch.object(stars, "subprocess", fake_subprocess))
 
     def job[T: FakeDownload | FakeUnzip](self, jobs: list[T], job: T) -> T:
         """Keep track of the job, and finish it right away, unless told not to."""
@@ -486,10 +470,9 @@ class HeadlessTestCase(unittest.TestCase):
             self.changed.append(game)
         return None
 
-    def exit_stars(self, scene: stars.Stars) -> None:
+    def exit_stars(self, _: stars.Stars) -> None:
         """Make stars.exe exit."""
-        process: Any = scene.dosbox
-        process.poll.return_value = 0
+        self.emulators[-1].exit()
 
     def wait_for[T: engine.Scene](
         self, scene_type: type[T]

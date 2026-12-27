@@ -7,6 +7,7 @@ import pygame as pg
 from ialauncher.scenes import BLACK
 from ialauncher.scenes import starfield as starfield_module
 from ialauncher.scenes.fade import Fadein
+from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import Hero
 from ialauncher.scenes.starfield import Starfield
 from ialauncher.scenes.stars import Stars
@@ -70,8 +71,9 @@ class TestStars(HeadlessTestCase):
 
     def test_stars(self) -> Script:
         """The screen is black while stars.exe runs, and keys are ignored."""
-        yield Stars()
+        self.keep_running = True
+        yield Stars(Grid())
         self.assertIsInstance((yield key(pg.K_ESCAPE)), Stars)
         self.assertEqual(screen().get_at((0, 0)), BLACK)
-        self.assertEqual(self.stars_launched, 1)
+        self.assertEqual([e.game.title for e in self.emulators], ["STARS.EXE"])
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))

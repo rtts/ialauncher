@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, override
 import pygame as pg
 
 from ialauncher import audio
-from ialauncher.bios import speaker
+from ialauncher.bios import held_keys, speaker
 from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
 from ialauncher.gamelist import gamelist
-from ialauncher.scenes import BLACK, Scene
+from ialauncher.scenes import BLACK, GRID_LARGER, GRID_SMALLER, Scene
 from ialauncher.utils import grid_margin, sharp_scale
 
 if TYPE_CHECKING:
@@ -28,7 +28,6 @@ DIRECTIONS = {
     pg.K_DOWN: (0, 1),
     pg.K_UP: (0, -1),
 }
-SNAKE_COLS = 40
 FPS = 16
 START_LENGTH = 8
 
@@ -42,9 +41,18 @@ class Field(Scene):
         self.referrer = referrer
 
     @override
+    def start(self) -> NextScene:
+        """Remember which keys are still held from the previous scene."""
+        self.held = set(held_keys)
+        return None
+
+    @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Hand back on Escape."""
-        if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
+        """Hand back on plus or minus, unless it's still held."""
+        if event.type == pg.KEYUP:
+            self.held.discard(event.key)
+        zoom_keys = (GRID_LARGER | GRID_SMALLER) - self.held
+        if event.type == pg.KEYDOWN and event.key in zoom_keys:
             return self.referrer
         return None
 
@@ -99,7 +107,7 @@ class Intro(Field):
             if (pos := (i % self.cols, i // self.cols)) not in kept
         ]
         random.shuffle(self.tiles)
-        return None
+        return super().start()
 
     @override
     def update(self) -> NextScene:
@@ -142,7 +150,7 @@ class Snake(Field):
 
     @override
     def handle(self, event: pg.event.Event) -> NextScene:
-        """Take over from the AI with the arrow keys, or hand back on Escape."""
+        """Take over from the AI with the arrow keys, or hand back."""
         if event.type == pg.KEYDOWN and event.key in DIRECTIONS:
             self.ai = False
             self.turns.append(DIRECTIONS[event.key])

@@ -31,7 +31,8 @@ Scene transitions:
 - Grid > plus > Hero
 - Grid > METADATA > Hero
 - Grid > zoom > Intro > Snake > Grid
-- Grid > zoom out > Stars > Hero
+- Grid > zoom > Wobbler > Grid
+- Grid > zoom > Stars > Hero
 - Grid > IDLE > Starfield
 - Edit > escape > Hero
 - Edit > METADATA > Edit

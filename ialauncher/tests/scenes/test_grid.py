@@ -8,6 +8,8 @@ from ialauncher import engine
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import play
 from ialauncher.scenes.grid import Grid
+from ialauncher.scenes.stars import Stars
+from ialauncher.scenes.wobbler import Wobbler
 from ialauncher.tests.support import HeadlessTestCase, Script, click, key
 
 
@@ -25,6 +27,24 @@ class TestGrid(HeadlessTestCase):
         self.assertEqual(grid.cols, 3)
         yield key(pg.K_PLUS)
         self.assertEqual(grid.cols, 2)
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_hold(self) -> Script:
+        """A held key doesn't leave Wobbler, or launch stars.exe, until released."""
+        grid = Grid()
+        yield grid
+        self.keep_running = True
+        press, release = key(pg.K_MINUS)
+        for cols, scene in ((20, Wobbler), (200, Stars)):
+            with self.subTest(scene=scene.__name__):
+                grid.resize(cols - 1)
+                self.assertIsInstance((yield press), scene)
+                self.assertIsInstance((yield press), scene)
+                self.assertEqual(self.emulators, [])
+                self.assertIsInstance((yield release), scene)
+                if scene is Wobbler:
+                    self.assertIs((yield [press, release]), grid)
+        self.assertEqual(len(self.emulators), 1)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_select(self) -> Script:

@@ -25,6 +25,7 @@ from ialauncher.scenes.install import Install
 from ialauncher.scenes.loading import Loading
 from ialauncher.scenes.starfield import Starfield, depth_at
 from ialauncher.scenes.stars import Stars
+from ialauncher.scenes.wobbler import Wobbler
 from ialauncher.tests.support import Events, HeadlessTestCase, Script, click, key
 from ialauncher.utils import letterbox
 
@@ -64,13 +65,19 @@ def menu_space(grid: Grid) -> Events:
 
 def zoom_to_snake(grid: Grid) -> Events:
     """Zoom out to one column short of Snake, and then one more."""
-    grid.resize(snake.SNAKE_COLS - 1)
+    grid.resize(39)
+    return key(pg.K_MINUS)
+
+
+def zoom_to_wobbler(grid: Grid) -> Events:
+    """Zoom out to one column short of Wobbler, and then one more."""
+    grid.resize(19)
     return key(pg.K_MINUS)
 
 
 def zoom_to_stars(grid: Grid) -> Events:
-    """Zoom out to the most columns possible, and then try one more."""
-    grid.resize(10_000)
+    """Zoom out to one column short of Stars, and then one more."""
+    grid.resize(199)
     return key(pg.K_MINUS)
 
 
@@ -270,12 +277,16 @@ class TestGrid(HeadlessTestCase):
         yield from self.expect(
             Grid(),
             zoom_to_snake,
-            {snake.Intro: skip_intro, snake.Snake: key(pg.K_ESCAPE)},
+            {snake.Intro: skip_intro, snake.Snake: key(pg.K_PLUS)},
         )
 
-    def test_zoom_out(self) -> Script:
-        """Grid > zoom out > Stars > Hero."""
-        yield from self.expect(Grid(), zoom_to_stars, {Stars: self.exit_stars})
+    def test_wobbler(self) -> Script:
+        """Grid > zoom > Wobbler > Grid."""
+        yield from self.expect(Grid(), zoom_to_wobbler, {Wobbler: key(pg.K_MINUS)})
+
+    def test_stars(self) -> Script:
+        """Grid > zoom > Stars > Hero."""
+        yield from self.expect(Grid(), zoom_to_stars)
 
     def test_idle(self) -> Script:
         """Grid > IDLE > Starfield."""
@@ -320,7 +331,8 @@ class TestScreensaver(HeadlessTestCase):
 
     def test_exit(self) -> Script:
         """Stars > exit > Hero."""
-        yield from self.expect(Stars(), self.exit_stars)
+        self.keep_running = True
+        yield from self.expect(Stars(Grid()), self.exit_stars)
 
 
 class TestEdit(HeadlessTestCase):
