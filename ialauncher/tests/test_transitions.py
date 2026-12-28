@@ -319,7 +319,7 @@ class TestScreensaver(HeadlessTestCase):
         if not isinstance(crt_off, CRToff):
             self.fail("The CRT stays on")
         yield from self.expect(crt_off.then, key(pg.K_ESCAPE))
-        self.assertTrue(self.downloads[0].cancelled.is_set())
+        self.assertTrue(self.downloads[0].canceled.is_set())
 
     def test_escape_to_hero(self) -> Script:
         """Starfield > escape > Hero."""

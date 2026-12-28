@@ -128,7 +128,7 @@ class TestHero(HeadlessTestCase):
         yield key(pg.K_ESCAPE)
         hero = yield from self.wait_for(Hero)
         self.assertEqual(self.trace, ["Hero", "CRToff", "Download", "CRTon", "Hero"])
-        self.assertTrue(self.downloads[0].cancelled.is_set())
+        self.assertTrue(self.downloads[0].canceled.is_set())
         self.assertFalse(game.is_downloaded())
         self.assertEqual(self.emulators, [])
         self.assertFalse(hero.slideshow_running)

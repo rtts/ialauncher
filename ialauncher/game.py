@@ -455,11 +455,11 @@ class Job(Thread):
 
     @override
     def run(self) -> None:
-        """Do the work, and clean up if that fails or is cancelled."""
+        """Do the work, and clean up if that fails or is canceled."""
         try:
             self.work()
         except InterruptedError:
-            print(" cancelled.")
+            print(" canceled.")
         except Exception as e:  # noqa: BLE001 - a corrupt archive can raise anything
             self.fail(e)
         else:
@@ -489,7 +489,7 @@ class Job(Thread):
 
 
 class Download(Job):
-    """A thread that downloads a game, and can be cancelled."""
+    """A thread that downloads a game, and can be canceled."""
 
     def __init__(
         self,
@@ -512,11 +512,11 @@ class Download(Job):
         self.progress = 0.0
         self.fetching = False
         self.action = "download"
-        self.cancelled = Event()
+        self.canceled = Event()
 
     def cancel(self) -> None:
         """Cancel the download and wait for the thread to finish."""
-        self.cancelled.set()
+        self.canceled.set()
         self.join()
 
     @override
@@ -603,9 +603,9 @@ class Download(Job):
         self.downloaded += done
 
     def report(self, done: int, total: int) -> None:
-        """Set progress to fraction of total progress, or stop if cancelled."""
-        if self.cancelled.is_set():
-            msg = "Download cancelled"
+        """Set progress to fraction of total progress, or stop if canceled."""
+        if self.canceled.is_set():
+            msg = "Download canceled"
             raise InterruptedError(msg)
         if self.size:
             done, total = self.downloaded + done, self.size
@@ -616,7 +616,7 @@ class Download(Job):
 class Unzip(Job):
     """A thread that unzips a downloaded game into its game directory.
 
-    It can't be cancelled, and quitting waits for it, so that a game is
+    It can't be canceled, and quitting waits for it, so that a game is
     never left half unzipped.
     """
 

@@ -80,9 +80,9 @@ class TestDownload(unittest.TestCase):
             with self.subTest(name):
                 self.assertIsNone(self.download(error, autoplay=True).error)
 
-    def test_cancelled_download(self) -> None:
-        """Cancelling a download shows no error."""
-        self.assertIsNone(self.download(InterruptedError("Download cancelled")).error)
+    def test_canceled_download(self) -> None:
+        """Canceling a download shows no error."""
+        self.assertIsNone(self.download(InterruptedError("Download canceled")).error)
 
     def user_agent(self, *, autoplay: bool) -> str:
         """Fetch with a fake connection, and return the User-Agent it was sent."""

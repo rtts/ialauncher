@@ -155,7 +155,7 @@ class FakeDownload(Faked, Download):
     @override
     def cancel(self) -> None:
         """Cancel the download."""
-        self.cancelled.set()
+        self.canceled.set()
         self.alive = False
 
 

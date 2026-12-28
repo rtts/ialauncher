@@ -51,7 +51,7 @@ class TestDownload(HeadlessTestCase):
         yield Download(self.game(), End())
         yield key(pg.K_ESCAPE)
         yield from self.wait_until_quit()
-        self.assertTrue(self.downloads[0].cancelled.is_set())
+        self.assertTrue(self.downloads[0].canceled.is_set())
         self.assertEqual(self.trace, ["Download", "End"])
 
     def test_error(self) -> Script:
@@ -70,5 +70,5 @@ class TestDownload(HeadlessTestCase):
         self.finish_jobs = False
         yield Download(self.game(), End())
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
-        self.assertTrue(self.downloads[0].cancelled.is_set())
+        self.assertTrue(self.downloads[0].canceled.is_set())
         self.assertEqual(self.trace, ["Download"])
