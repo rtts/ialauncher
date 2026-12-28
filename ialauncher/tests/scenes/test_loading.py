@@ -34,12 +34,17 @@ class TestLoading(HeadlessTestCase):
 
     def test_dosbox_error(self) -> Script:
         """Without a working DOSBox, the app shows the error and quits."""
-        self.enterContext(
-            mock.patch.object(
-                loading_module, "get_dosbox", side_effect=EmulatorError("Oops")
-            )
-        )
+        ready = Event()
+        self.addCleanup(ready.set)
+
+        def get_dosbox() -> None:
+            ready.wait()
+            msg = "Oops"
+            raise EmulatorError(msg)
+
+        self.enterContext(mock.patch.object(loading_module, "get_dosbox", get_dosbox))
         yield Loading()
+        ready.set()
         yield from self.wait_until_quit()
         self.assertEqual(self.errors, ["Oops"])
         self.assertEqual(self.trace, ["Loading"])
