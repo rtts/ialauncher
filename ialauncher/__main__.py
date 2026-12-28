@@ -104,11 +104,6 @@ def launch() -> None:
         help="Use this QEMU executable",
     )
     parser.add_argument(
-        "--slurp",
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
         "--build-cache",
         action="store_true",
         help="Build metadata cache (for faster startup!)",
@@ -133,23 +128,19 @@ def launch() -> None:
         return
 
     set_options(args)
-    if args.slurp:
-        options.games_dir = read_games_dir()
-        if options.games_dir is None or not options.games_dir.is_dir():
-            sys.exit("Error: no games directory configured.")
     has_opengl()
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
     try:
         run(
-            Loading(slurp=args.slurp),
+            Loading(),
             title="IA Launcher",
             fullscreen=options.fullscreen,
         )
     finally:
         gamelist.stop_loading()
         gamelist.stop_watching()
-    if options.games_dir and not args.slurp:
+    if options.games_dir:
         save_state()
 
 

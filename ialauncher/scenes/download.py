@@ -65,12 +65,11 @@ class Download(TitleScreen):
 
     @override
     def stop(self) -> None:
-        """Cancel the download if it's not finished.
+        """Cancel a download in progress.
 
-        The same note applies as in Loading.stop(): This waits for the
-        download thread to terminate by calling Thread.join(). If the
-        network is stalled, that can take up to 60 seconds, and the
-        window is frozen until then.
+        Canceling calls Thread.join, which waits for the download thread
+        to finish. If the network is stalled, that can take up to 60
+        seconds, and the window will be frozen until then.
         """
         if thread := self.game.download_thread:
             thread.cancel()

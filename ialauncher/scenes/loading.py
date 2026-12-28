@@ -10,7 +10,7 @@ the loading time to double as a benchmark.
 from contextlib import suppress
 from pathlib import Path
 from threading import Thread
-from typing import TYPE_CHECKING, override
+from typing import override
 
 import pygame as pg
 
@@ -20,7 +20,7 @@ from ialauncher.cache import read_cache
 from ialauncher.config import read_option
 from ialauncher.emulator import EmulatorError, get_dosbox
 from ialauncher.engine import NextScene
-from ialauncher.game import MetadataError, downloaded_filenames
+from ialauncher.game import MetadataError
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import TitleScreen
 from ialauncher.scenes.dissolve import Dissolve
@@ -29,16 +29,12 @@ from ialauncher.scenes.install import Install
 from ialauncher.scenes.starfield import Starfield
 from ialauncher.utils import show_error
 
-if TYPE_CHECKING:
-    from ialauncher.game import Game
-
 
 class Loading(TitleScreen):
     """Title screen with progress bar while games are loading."""
 
-    def __init__(self, *, slurp: bool = False) -> None:
+    def __init__(self) -> None:
         """Find all games in the metadata cache, or else in their directories."""
-        self.slurp = slurp
         self.games_dir = Path(gd.__file__).parent
         names, self.cached = read_cache(self.games_dir)
         self.todo = [self.games_dir / name for name in reversed(names)] or [
@@ -47,7 +43,6 @@ class Loading(TitleScreen):
             if (entry / "metadata.ini").exists()
         ]
         self.total = len(self.todo)
-        self.downloading: Game | None = None
         self.dosbox_check = Thread(target=self.check_dosbox, daemon=True)
         self.dosbox_error = ""
         super().__init__()
@@ -61,7 +56,7 @@ class Loading(TitleScreen):
 
     @override
     def update(self) -> NextScene:
-        """Load (or in slurp mode, download) games and draw the progress.
+        """Load games and draw the progress.
 
         Quit if DOSBox doesn't work or a game has invalid metadata.
         """
@@ -70,24 +65,15 @@ class Loading(TitleScreen):
             show_error(self.dosbox_error)
             return False
         try:
-            if self.slurp:
-                # Loading doesn't cap the frame rate and the download
-                # happens in a separate thread, so cap the framerate to
-                # prevent 100% CPU.
-                self.clock.tick(30)
-
-                if not checking:
-                    self.download_game(30)
-            else:
-                self.load_games(30)
+            self.load_games(30)
         except MetadataError as e:
             show_error(str(e))
             return False
-        if not self.todo and not self.downloading:
+        if not self.todo:
             if not checking:
                 return self.done()
             self.clock.tick(30)
-        finished = self.total - len(self.todo) - bool(self.downloading)
+        finished = self.total - len(self.todo)
         self.draw_progress(finished / max(self.total, 1))
         return None
 
@@ -97,20 +83,6 @@ class Loading(TitleScreen):
         if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
             return False
         return None
-
-    @override
-    def stop(self) -> None:
-        """Cancel the download in progress.
-
-        This waits for the download thread to terminate by calling
-        Thread.join(). If the network is stalled, that can take up to
-        60 seconds, and the window is frozen until then.
-
-        Using processes instead of threads would fix this, but they
-        don't play nice on Windows.
-        """
-        if self.downloading and (thread := self.downloading.download_thread):
-            thread.cancel()
 
     @override
     def get_events(self) -> list[pg.event.Event]:
@@ -130,27 +102,8 @@ class Loading(TitleScreen):
             gamelist.add(self.todo.pop(), next(self.cached, None))
             number_of_games -= 1
 
-    def download_game(self, number_of_games: int) -> None:
-        """Download the first of the next N games that is missing any downloads."""
-        if self.downloading:
-            thread = self.downloading.download_thread
-            if thread is not None and thread.is_alive():
-                return
-            self.downloading = None
-        while self.todo and number_of_games:
-            gamelist.add(self.todo.pop())
-            game = gamelist.games[-1]
-            files = downloaded_filenames(game.urls, game.gamedir)
-            if not all(file.is_file() for file in files):
-                self.downloading = game
-                game.download()
-                return
-            number_of_games -= 1
-
     def done(self) -> NextScene:
         """Choose the next scene."""
-        if self.slurp:
-            return False
         if not gamelist.games:
             show_error(
                 f"No games were found!\n\nThere are no games in {self.games_dir}"
