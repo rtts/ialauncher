@@ -32,10 +32,7 @@ WAVES = 7
 SMALLEST = 0.07
 LARGEST = 0.28
 CONTRAST = 2.3
-RAMP_UP = 3
-RAMP_DOWN = 1
-SETTLED = 0.001
-RATE = 300
+RATE = 700
 SHARE = 0.2
 LARGEST_SHARE = 0.5
 LONGEST_FRAME = 100
@@ -78,7 +75,6 @@ class Starfield(Scene):
         self.escape_held = False
         self.paused = False
         self.toggle_held: int | None = None
-        self.turn_x = self.turn_y = 0.0
         self.center: Star | None = None
         self.landing: Landing | None = None
 
@@ -241,11 +237,9 @@ class Starfield(Scene):
             return
         keys = pg.key.get_pressed()
         accelerate(sum(keys[key] * sign for key, sign in WARP_KEYS.items()), 1 / FPS)
-        self.turn_x = ramp(self.turn_x, keys[pg.K_LEFT] - keys[pg.K_RIGHT])
-        self.turn_y = ramp(self.turn_y, keys[pg.K_DOWN] - keys[pg.K_UP])
-        width = self.screen.get_width()
-        dx = width / RATE * self.turn_x
-        dy = width / RATE * self.turn_y
+        speed = self.screen.get_width() / RATE
+        dx = speed * (keys[pg.K_LEFT] - keys[pg.K_RIGHT])
+        dy = speed * (keys[pg.K_DOWN] - keys[pg.K_UP])
         if dx or dy:
             for star in self.stars:
                 star.x += dx * star.z
@@ -386,13 +380,6 @@ def spread(half: float) -> float:
     """Return a random offset from -half to half, peaked at 0 by SHAPE."""
     distance = half * (1 - random.random() ** (1 / SHAPE))  # noqa: S311
     return random.choice((distance, -distance))  # noqa: S311
-
-
-def ramp(turn: float, target: int) -> float:
-    """Return the turn one frame closer to the target, slower up than down."""
-    tau = RAMP_UP if target and target * turn >= 0 else RAMP_DOWN
-    turn += (target - turn) * (1 - math.exp(-1 / (tau * FPS)))
-    return target if abs(target - turn) < SETTLED else turn
 
 
 def covers_center(x: float, y: float, z: float, zoom: float) -> bool:
