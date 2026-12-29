@@ -10,8 +10,7 @@ from pathlib import Path
 import games
 from ialauncher import options
 from ialauncher.cache import write_cache
-from ialauncher.cleanup import cleanup
-from ialauncher.config import read_games_dir, read_options, write_option
+from ialauncher.config import read_options, write_option
 from ialauncher.emulator import has_opengl
 from ialauncher.engine import run
 from ialauncher.game import Game
@@ -108,23 +107,11 @@ def launch() -> None:
         action="store_true",
         help="Build metadata cache (for faster startup!)",
     )
-    parser.add_argument(
-        "--cleanup",
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
     use_config(parser)
     args = parser.parse_args()
 
     if args.build_cache:
         build_cache()
-        return
-
-    if args.cleanup:
-        games_dir = read_games_dir()
-        if games_dir is None:
-            sys.exit("Error: no games directory configured.")
-        cleanup(games_dir)
         return
 
     set_options(args)
