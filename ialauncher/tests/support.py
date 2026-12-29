@@ -362,8 +362,6 @@ class HeadlessTestCase(unittest.TestCase):
         self.downloads: list[FakeDownload] = []
         self.unzips: list[FakeUnzip] = []
         self.emulators: list[FakeEmulator] = []
-        self.changed: list[Game] = []
-        self.saved: list[tuple[Game, str, str]] = []
         self.finish_jobs = True
         self.keep_running = False
         files = self.files
@@ -406,27 +404,15 @@ class HeadlessTestCase(unittest.TestCase):
         self.fake_emulators()
 
     def fake_emulators(self) -> None:
-        """Fake the emulators, and the metadata.ini files that change."""
+        """Fake the emulators."""
 
         def start(game: Game, *, autoplay: bool = False, **_: object) -> Emulator:
             emulator = FakeEmulator(game, running=self.keep_running, autoplay=autoplay)
             self.emulators.append(emulator)
             return emulator
 
-        def changed_games(_: Gamelist) -> list[Game]:
-            changed = list(self.changed)
-            self.changed.clear()
-            return changed
-
         for cls in (Game, stars.StarsExe):
             self.enterContext(mock.patch.object(cls, "start", start))
-        self.enterContext(mock.patch.object(Game, "reload_metadata", lambda _: True))
-        self.enterContext(
-            mock.patch.object(
-                Game, "save_metadata", lambda *args: self.saved.append(args)
-            )
-        )
-        self.enterContext(mock.patch.object(Gamelist, "changed_games", changed_games))
         self.enterContext(mock.patch.object(loading, "get_dosbox"))
         self.enterContext(
             mock.patch("ialauncher.game.get_dosbox_config_dir", return_value=None)
@@ -463,12 +449,6 @@ class HeadlessTestCase(unittest.TestCase):
         game.autoplay = 300
         self.files[game.identifier] = state
         return game
-
-    def change_metadata(self, _: engine.Scene) -> Events:
-        """Change the metadata.ini of the current game."""
-        if game := gamelist.get_current_game():
-            self.changed.append(game)
-        return None
 
     def exit_stars(self, _: stars.Stars) -> None:
         """Make stars.exe exit."""
@@ -611,7 +591,6 @@ class HeadlessTestCase(unittest.TestCase):
             pass
         finally:
             gamelist.stop_loading()
-            gamelist.stop_watching()
 
     def post_step(self, script: Script, scene: engine.Scene) -> None:
         """Post the events of the next step, or the next keystroke of typing."""

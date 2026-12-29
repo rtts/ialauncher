@@ -18,7 +18,6 @@ from ialauncher.scenes.crt import CRToff
 from ialauncher.scenes.dissolve import Dissolve
 from ialauncher.scenes.droste.droste.droste import Droste
 from ialauncher.scenes.droste.wormhole import Landing
-from ialauncher.scenes.edit import Edit
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
 from ialauncher.scenes.install import Install
@@ -157,23 +156,6 @@ class TestHero(HeadlessTestCase):
         """Hero > ctrl-enter > Download > Unzip > Hero."""
         yield from self.expect(Hero(), key(pg.K_RETURN, pg.KMOD_LCTRL))
 
-    def test_ctrl_r(self) -> Script:
-        """Hero > ctrl-R > CRToff > Unzip > Record > CRTon > Hero."""
-        self.qualify(gamelist.get_current_game())
-        yield from self.expect(Hero(), key(pg.K_r, pg.KMOD_LCTRL, "\x12"))
-
-    def test_ctrl_shift_r(self) -> Script:
-        """Hero > ctrl-shift-R > CRToff > Unzip > Record > CRTon > Hero."""
-        self.qualify(gamelist.get_current_game(), "ready")
-        yield from self.expect(
-            Hero(), key(pg.K_r, pg.KMOD_LCTRL | pg.KMOD_LSHIFT, "\x12")
-        )
-
-    def test_ctrl_a(self) -> Script:
-        """Hero > ctrl-A > CRToff > Unzip > Autoplay > CRTon > Hero."""
-        self.qualify(gamelist.get_current_game())
-        yield from self.expect(Hero(), key(pg.K_a, pg.KMOD_LCTRL, "\x01"))
-
     def test_space(self) -> Script:
         """Hero > space > CRToff > Download > Unzip > Autoplay > CRTon > Hero."""
         self.qualify(gamelist.get_current_game())
@@ -226,14 +208,6 @@ class TestHero(HeadlessTestCase):
         """Hero > plus > Droste."""
         yield from self.expect(Hero(), key(pg.K_PLUS))
 
-    def test_metadata(self) -> Script:
-        """Hero > METADATA > Hero."""
-        yield from self.expect(Hero(), self.change_metadata)
-
-    def test_ctrl_e(self) -> Script:
-        """Hero > ctrl-E > Edit."""
-        yield from self.expect(Hero(), key(pg.K_e, pg.KMOD_LCTRL, "\x05"))
-
     def test_escape(self) -> Script:
         """Hero > escape > Starfield."""
         yield from self.expect(Hero(), key(pg.K_ESCAPE))
@@ -265,10 +239,6 @@ class TestGrid(HeadlessTestCase):
     def test_plus(self) -> Script:
         """Grid > plus > Hero."""
         yield from self.expect(Grid(), key(pg.K_PLUS))
-
-    def test_metadata(self) -> Script:
-        """Grid > METADATA > Hero."""
-        yield from self.expect(Grid(), self.change_metadata)
 
     def test_zoom(self) -> Script:
         """Grid > zoom > Intro > Snake > Grid."""
@@ -333,20 +303,6 @@ class TestScreensaver(HeadlessTestCase):
         """Stars > exit > Hero."""
         self.keep_running = True
         yield from self.expect(Stars(Grid()), self.exit_stars)
-
-
-class TestEdit(HeadlessTestCase):
-    """The transitions from Edit."""
-
-    loaded = True
-
-    def test_escape(self) -> Script:
-        """Edit > escape > Hero."""
-        yield from self.expect(Edit(), key(pg.K_ESCAPE))
-
-    def test_metadata(self) -> Script:
-        """Edit > METADATA > Edit."""
-        yield from self.expect(Edit(), self.change_metadata)
 
 
 class TestDroste(HeadlessTestCase):

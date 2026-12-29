@@ -100,18 +100,6 @@ class TestGrid(HeadlessTestCase):
         self.assertEqual(stop, self.emulators[0].stop)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
-    def test_ctrl_a_ctrl_r(self) -> Script:
-        """Ctrl-A and Ctrl-R neither play the game nor type in the filter."""
-        grid = Grid()
-        yield grid
-        yield key(pg.K_a, pg.KMOD_LCTRL, "\x01")
-        yield key(pg.K_r, pg.KMOD_LCTRL, "\x12")
-        yield None
-        self.assertEqual(self.trace, ["Grid"])
-        self.assertEqual(self.emulators, [])
-        self.assertEqual(gamelist.query, "")
-        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
-
     def test_layout(self) -> Script:
         """The grid is laid out again when the window changes size."""
         grid = Grid()

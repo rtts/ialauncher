@@ -9,7 +9,7 @@ from ialauncher.gamelist import gamelist
 from ialauncher.scenes.download import Download
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
-from ialauncher.scenes.play import Autoplay, Play
+from ialauncher.scenes.play import Play
 from ialauncher.tests.support import HeadlessTestCase, Script, key, text
 
 
@@ -144,56 +144,6 @@ class TestHero(HeadlessTestCase):
         self.assertTrue(game.is_ready())
         self.assertIs(self.emulators[0].game, game)
         self.assertIsNot(gamelist.get_current_game(), game)
-        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
-
-    def test_ctrl_r(self) -> Script:
-        """Ctrl-R plays the game, and saves how long it ran as autoplay."""
-        game = self.qualify(gamelist.get_current_game())
-        game.autoplay = 0
-        yield Hero()
-        yield key(pg.K_r, pg.KMOD_LCTRL, "\x12")
-        yield from self.wait_for(Hero)
-        self.assertIs(self.emulators[0].game, game)
-        self.assertEqual(self.saved, [(game, "autoplay", "0")])
-        self.assertIs(gamelist.get_current_game(), game)
-        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
-
-    def test_ctrl_shift_r(self) -> Script:
-        """Ctrl-Shift-R resets the game before recording it."""
-        game = self.qualify(gamelist.get_current_game(), "ready")
-        # Resetting deletes the unzipped game, but keeps the download.
-        self.enterContext(
-            mock.patch.object(
-                type(game),
-                "reset",
-                lambda _: self.files.update({game.identifier: "downloaded"}),
-            )
-        )
-        yield Hero()
-        yield key(pg.K_r, pg.KMOD_LCTRL | pg.KMOD_LSHIFT, "\x12")
-        yield from self.wait_for(Hero)
-        self.assertEqual(len(self.unzips), 1)
-        self.assertIs(self.emulators[0].game, game)
-        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
-
-    def test_ctrl_a(self) -> Script:
-        """Ctrl-A autoplays the game for its seconds, even without --autoplay."""
-        self.keep_running = True
-        game = self.qualify(gamelist.get_current_game())
-        game.autoplay = 42
-        options.autoplay = False
-        yield Hero()
-        yield key(pg.K_a, pg.KMOD_LCTRL, "\x01")
-        autoplay = yield from self.wait_for(Autoplay)
-        yield None
-        self.assertIs(self.emulators[0].game, game)
-        remaining = autoplay.deadline - pg.time.get_ticks()
-        self.assertGreater(remaining, 41_000)
-        self.assertLessEqual(remaining, 42_000)
-        autoplay.deadline = 0
-        yield from self.wait_for(Hero)
-        self.assertTrue(self.emulators[0].stopped)
-        self.assertEqual(self.saved, [])
         self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_after_screensaver(self) -> Script:

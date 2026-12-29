@@ -1,7 +1,6 @@
 """Clean up the games directory."""
 
 import filecmp
-import re
 import shutil
 from collections import defaultdict
 from configparser import RawConfigParser, SectionProxy
@@ -18,12 +17,11 @@ class Plan:
     games_dir: Path
     stale_dirs: list[Path] = field(default_factory=list)
     stale_entries: list[Path] = field(default_factory=list)
-    sizes: list[tuple[str, str, int]] = field(default_factory=list)
     links: list[tuple[Path, Path, int]] = field(default_factory=list)
 
     def is_empty(self) -> bool:
         """Return whether there's nothing to clean up."""
-        return not (self.stale_dirs or self.stale_entries or self.sizes or self.links)
+        return not (self.stale_dirs or self.stale_entries or self.links)
 
 
 def cleanup(games_dir: Path) -> None:
@@ -57,7 +55,7 @@ def read_metadata() -> dict[str, SectionProxy]:
 
 
 def make_plan(games_dir: Path) -> Plan:
-    """Find stale directories and downloads, incorrect sizes, and duplicates."""
+    """Find stale directories, stale downloads, and duplicates."""
     plan = Plan(games_dir)
     metadata = read_metadata()
     plan.stale_dirs = sorted(
@@ -94,10 +92,6 @@ def make_plan(games_dir: Path) -> Plan:
             for file in present
             if (gamedir / DATADIR / file.name).is_file()
         ]
-        if files and len(present) == len(files) and "size" in meta:
-            actual = sum(file.stat().st_size for file in files)
-            if meta["size"] != str(actual):
-                plan.sizes.append((name, meta["size"], actual))
     plan.links += find_links(list(dict.fromkeys(candidates)))
     return plan
 
@@ -173,15 +167,12 @@ def print_plan(plan: Plan) -> None:
         size = unique_size(path)
         stale_entries_size += size
         print(f"Remove stale {path.relative_to(games_dir)} ({human(size)})")
-    for name, size, actual in plan.sizes:
-        print(f"Update size of {name} from {size} to {actual}")
     for target, path, _ in plan.links:
         print(f"Link {path.relative_to(games_dir)} to {target.relative_to(games_dir)}")
     links_size = sum(freed for _, _, freed in plan.links)
     print()
     print(f"{len(plan.stale_dirs)} stale directories ({human(stale_dirs_size)})")
     print(f"{len(plan.stale_entries)} stale downloads ({human(stale_entries_size)})")
-    print(f"{len(plan.sizes)} incorrect sizes")
     print(f"{len(plan.links)} files to link ({human(links_size)})")
     total = stale_dirs_size + stale_entries_size + links_size
     print(f"Total space to free: {human(total)}")
@@ -201,16 +192,3 @@ def execute(plan: Plan) -> None:
             shutil.rmtree(path)
         else:
             path.unlink()
-    if plan.sizes:
-        update_sizes(plan.sizes)
-
-
-def update_sizes(sizes: list[tuple[str, str, int]]) -> None:
-    """Replace the sizes in metadata.ini."""
-    for name, _, actual in sizes:
-        ini = METADATA_DIR / name / "metadata.ini"
-        text = ini.read_text(encoding="utf-8")
-        text = re.sub(
-            r"^size = .*$", f"size = {actual}", text, count=1, flags=re.MULTILINE
-        )
-        ini.write_text(text, encoding="utf-8", newline="\n")

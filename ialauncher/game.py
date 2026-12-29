@@ -23,7 +23,7 @@ from zipfile import ZipFile
 import pygame as pg
 
 import games
-from ialauncher import __version__, cache, config, options
+from ialauncher import __version__, cache, options
 from ialauncher.emulator import (
     NO_WINDOW,
     get_dosbox_command,
@@ -55,11 +55,7 @@ MT32_URL = (
 HOMEPAGE = "https://ialauncher.created.today/"
 
 NOT_APPLICABLE = "n/a"
-DOSBOX_DEFAULTS = {
-    "core": "normal",
-    "cpu_cycles": "3000",
-    "cpu_cycles_protected": NOT_APPLICABLE,
-}
+DOSBOX_SETTINGS = "core", "cpu_cycles", "cpu_cycles_protected", "memsize", "machine"
 QEMU_ARGS = shlex.split(
     "-icount shift=7 -hda hda.img -nic user,ipv6=off,model=ne2k_pci "
     "-device sb16 -vga cirrus -snapshot -display sdl,full-screen=on"
@@ -116,11 +112,7 @@ class Game:
         self.emulator_start = metadata.get("emulator_start")
         self.autoplay = metadata.getint("autoplay", fallback=0)
         self.jukebox = metadata.getboolean("jukebox", fallback=True)
-        self.dosbox_settings = {
-            key: metadata.get(key, NOT_APPLICABLE) for key in DOSBOX_DEFAULTS
-        }
-        self.memsize = metadata.get("memsize")
-        self.machine = metadata.get("machine")
+        self.dosbox_settings = {key: metadata.get(key) for key in DOSBOX_SETTINGS}
         self.root = metadata.get("root", "")
         self.join = metadata.get("join", "")
 
@@ -160,12 +152,7 @@ class Game:
         dosbox = get_dosbox_command()
         autorun = autorun and bool(self.emulator_start)
         dosbox_args = ["dosbox.bat" if autorun else ".", *get_dosbox_options()]
-        settings = {
-            **self.dosbox_settings,
-            "memsize": self.memsize,
-            "machine": self.machine,
-        }
-        for key, value in settings.items():
+        for key, value in self.dosbox_settings.items():
             if value and value != NOT_APPLICABLE:
                 dosbox_args.extend(["--set", f"{key}={value}"])
 
@@ -221,44 +208,6 @@ class Game:
         thread.env = {**os.environ, "SDL_RENDER_SCALE_QUALITY": "linear"}
         thread.start()
         return thread
-
-    def set_dosbox_setting(self, key: str, value: str) -> None:
-        """Change one of the DOSBox settings, and save it to metadata.ini."""
-        self.save_metadata(key, value)
-        self.dosbox_settings[key] = value
-
-    def save_metadata(self, key: str, value: str) -> None:
-        """Save the value and missing DOSBox defaults to metadata.ini."""
-        metadata = dict(self.config["metadata"])
-        if self.engine == "dosbox":
-            missing = {k: v for k, v in DOSBOX_DEFAULTS.items() if k not in metadata}
-            self.dosbox_settings.update(missing)
-            items = list(metadata.items())
-            index = list(metadata).index("size") + 1
-            metadata = dict(items[:index] + list(missing.items()) + items[index:])
-        metadata[key] = value
-        self.config = RawConfigParser()
-        self.config.read_dict({"metadata": metadata})
-        with (self.path / "metadata.ini").open(
-            "w", encoding="utf-8", newline="\n"
-        ) as f:
-            self.config.write(f)
-
-        # Remember where I was.
-        file = config.where_was_i_file()
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(self.path.name + "\n", encoding="utf-8")
-
-    def reload_metadata(self) -> bool:
-        """Read metadata.ini again, and return whether the metadata changed.
-
-        Raise MetadataError if it's invalid, and keep the old metadata.
-        """
-        metadata = dict(Game(self.path).config["metadata"])
-        if metadata == dict(self.config["metadata"]):
-            return False
-        self.configure(given=metadata)
-        return True
 
     def load_titlescreen(self) -> None:
         """Load the title screen, and create its thumbnails."""

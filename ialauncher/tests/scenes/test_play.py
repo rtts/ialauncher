@@ -8,7 +8,6 @@ from ialauncher.emulator import EmulatorError
 from ialauncher.game import Game
 from ialauncher.scenes import BLACK
 from ialauncher.scenes.play import Autoplay, Play
-from ialauncher.scenes.record import Record
 from ialauncher.tests.support import End, HeadlessTestCase, Script, key, screen
 
 
@@ -125,34 +124,3 @@ class TestAutoplay(HeadlessTestCase):
         yield from self.wait_until_quit()
         self.assertEqual(self.errors, [])
         self.assertEqual(self.trace, ["Autoplay", "End"])
-
-
-class TestRecord(HeadlessTestCase):
-    """Record."""
-
-    loaded = True
-
-    def test_record(self) -> Script:
-        """When the game exits, its rounded running time is saved as autoplay."""
-        self.keep_running = True
-        game = self.game("ready")
-        record = Record(game, End())
-        yield record
-        self.assertEqual(self.saved, [])
-        self.assertTrue(self.emulators[0].autoplay)
-        record.started -= 41.6
-        self.emulators[0].exit()
-        yield from self.wait_until_quit()
-        self.assertEqual(game.autoplay, 42)
-        self.assertEqual(self.saved, [(game, "autoplay", "42")])
-        self.assertEqual(self.trace, ["Record", "End"])
-
-    def test_not_ready(self) -> Script:
-        """A game that isn't ready continues right away, without saving."""
-        game = self.game("downloaded")
-        autoplay = game.autoplay
-        yield Record(game, End())
-        yield from self.wait_until_quit()
-        self.assertEqual(self.emulators, [])
-        self.assertEqual(self.saved, [])
-        self.assertEqual(game.autoplay, autoplay)

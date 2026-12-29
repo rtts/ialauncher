@@ -16,7 +16,6 @@ from ialauncher.scenes.dissolve import Dissolve
 from ialauncher.scenes.download import Download
 from ialauncher.scenes.droste.droste.droste import Droste
 from ialauncher.scenes.play import Autoplay, Play
-from ialauncher.scenes.record import Record
 from ialauncher.scenes.unzip import Unzip
 from ialauncher.utils import letterbox, sharp_scale
 
@@ -26,7 +25,6 @@ if TYPE_CHECKING:
 ADVANCE = pg.event.custom_type()
 AFTERGLOW = 2000
 SLIDESHOW_KEYS = {pg.K_SPACE, pg.K_RETURN} | ARROW_KEYS | GRID_LARGER
-TIMED_KEYS: dict[int, type[Autoplay | Record]] = {pg.K_a: Autoplay, pg.K_r: Record}
 
 
 class Hero(Browse):
@@ -71,18 +69,7 @@ class Hero(Browse):
         Switch the CRT back on with the next game, or after the
         screensaver, continue with the screensaver. When the game can't
         be autoplayed, dissolve into the next game instead.
-
-        Ctrl-A autoplays the game right away, Ctrl-R records it, and
-        Ctrl-Shift-R resets the game before recording it. Ctrl-E shows
-        its settings.
         """
-        ctrl = event.type == pg.KEYDOWN and event.mod & pg.KMOD_CTRL
-        if ctrl and event.key == pg.K_e:
-            edit.Edit.where_was_i()
-            return edit.Edit()
-        if ctrl and (scene := TIMED_KEYS.get(event.key)):
-            reset = scene is Record and bool(event.mod & pg.KMOD_SHIFT)
-            return self.play_timed(scene, reset=reset)
         if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
             self.escape_held = False
         if event.type != ADVANCE:
@@ -176,22 +163,6 @@ class Hero(Browse):
         play = Play(game, CRTon(self), autorun=autorun)
         return CRToff(Download(game, Unzip(game, play)))
 
-    def play_timed(
-        self, scene: type[Autoplay | Record], *, reset: bool = False
-    ) -> NextScene:
-        """Unzip the game if needed, and autoplay or record it with the CRT off.
-
-        Unlike the slideshow, never download the game.
-        """
-        game = gamelist.get_current_game()
-        if game is None or game.is_running() or not game.is_downloaded():
-            return None
-        if scene is Autoplay and not Autoplay.qualifies(game):
-            return None
-        if reset:
-            game.reset()
-        return CRToff(Unzip(game, scene(game, CRTon(self))))
-
     @override
     def draw(self) -> None:
         """Draw the title screen of the current game, letterboxed, if any."""
@@ -215,7 +186,3 @@ class Hero(Browse):
     def dot_area(self) -> pg.Rect:
         """Draw the dots in the corners of the title screen."""
         return letterbox(self.screen.get_rect())
-
-
-# Edit is a Hero, so import it once Hero exists.
-from ialauncher.scenes import edit  # noqa: E402

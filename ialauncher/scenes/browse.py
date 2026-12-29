@@ -6,7 +6,7 @@ import pygame as pg
 
 from ialauncher import options, vga
 from ialauncher.engine import NextScene
-from ialauncher.game import DOSBOX_FAILED, Game, MetadataError
+from ialauncher.game import DOSBOX_FAILED, Game
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import (
     BLACK,
@@ -15,7 +15,6 @@ from ialauncher.scenes import (
     GRID_SMALLER,
     MAGENTA,
     Scene,
-    hero,
     popup,
 )
 from ialauncher.scenes.download import Download
@@ -67,12 +66,7 @@ class Browse(Scene):
 
     @override
     def update(self) -> NextScene:
-        """Draw the game(s) and everything on top of them.
-
-        But first, show the game whose metadata.ini changed, if any.
-        """
-        if next_scene := self.reload_changed():
-            return next_scene
+        """Draw the game(s) and everything on top of them."""
         if self.skip_frame:
             self.skip_frame = False
             self.unchanged = True
@@ -268,23 +262,6 @@ class Browse(Scene):
     def screensaver(self) -> Scene:
         """Return the screensaver."""
         return Starfield(self)
-
-    def reload_changed(self) -> NextScene:
-        """Reload the games whose metadata.ini changed, and show the last one in Hero.
-
-        Clear the filters, so that the game is shown.
-        """
-        changed = None
-        for game in gamelist.changed_games():
-            try:
-                if game.reload_metadata():
-                    changed = game
-            except MetadataError as e:
-                show_error(str(e))
-        if not changed:
-            return None
-        gamelist.show_game(changed)
-        return hero.Hero()
 
     def escape(self) -> NextScene:
         """Start the screensaver, if any games are shown."""

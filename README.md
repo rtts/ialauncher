@@ -2,7 +2,7 @@ IA Launcher
 ===========
 
 ***The games launcher I
-[promised](https://github.com/rtts/ialauncher/blob/main/ialauncher/scenes/__init__.py#L99-L153)
+[promised](https://github.com/rtts/ialauncher/blob/main/ialauncher/scenes/__init__.py#L91-L145)
 my nine-year-old self.***
 
 IA Launcher lets you browse and play a carefully curated collection of

@@ -116,5 +116,4 @@ class Loading(TitleScreen):
         games = (game for game in gamelist.games if game.identifier == current)
         gamelist.select_game(next(games, None) or gamelist.random_game())
         gamelist.load_titlescreens()
-        gamelist.watch()
         return Install(Dissolve(Hero()), first_run=Dissolve(Starfield(Hero())))

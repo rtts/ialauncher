@@ -18,7 +18,6 @@ import pygame as pg
 from ialauncher.cache import Cached
 from ialauncher.config import write_option
 from ialauncher.game import Game
-from ialauncher.watcher import MetadataWatcher
 
 GAMES_LOADED = pg.event.custom_type()
 LOADING_FAILED = pg.event.custom_type()
@@ -42,7 +41,6 @@ class Gamelist:
         self.current_identifier = ""
         self.query = ""
         self.loader: GameLoader | None = None
-        self.watcher: MetadataWatcher | None = None
         self.rotation = random.uniform(0, SHUFFLES)  # noqa: S311
 
     def add(self, game_dir: Path, cached: Cached | None = None) -> None:
@@ -76,30 +74,6 @@ class Gamelist:
         """Stop loading the title screens, if that's still going on."""
         if self.loader:
             self.loader.stop()
-
-    def watch(self) -> None:
-        """Watch the metadata.ini files of all games for changes, on Linux."""
-        self.watcher = MetadataWatcher([game.path for game in self.all_games])
-        self.watcher.start()
-
-    def stop_watching(self) -> None:
-        """Stop watching the metadata.ini files, if that's going on."""
-        if self.watcher:
-            self.watcher.stop()
-            self.watcher = None
-
-    def changed_games(self) -> list[Game]:
-        """Return the games whose metadata.ini changed since the last call."""
-        if not self.watcher:
-            return []
-        changed = self.watcher.pop_changed()
-        return [game for game in self.all_games if game.path in changed]
-
-    def show_game(self, game: Game) -> None:
-        """Show all games, without any filter, and select the given game."""
-        self.query = ""
-        self.show_ready(ready=False)
-        self.current_game = self.games.index(game)
 
     def show_ready(self, *, ready: bool) -> None:
         """Show only the games that are ready to play, or all games.

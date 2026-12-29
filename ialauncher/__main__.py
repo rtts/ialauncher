@@ -139,7 +139,6 @@ def launch() -> None:
         )
     finally:
         gamelist.stop_loading()
-        gamelist.stop_watching()
     if options.games_dir:
         save_state()
 
