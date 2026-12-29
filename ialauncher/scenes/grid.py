@@ -24,6 +24,7 @@ from ialauncher.scenes import (
 )
 from ialauncher.scenes.browse import Browse
 from ialauncher.scenes.download import Download
+from ialauncher.scenes.life import Life
 from ialauncher.scenes.play import Autoplay, Play
 from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.unzip import Unzip
@@ -42,7 +43,7 @@ GRID_SCROLLS = {
     pg.K_UP: (-1, 0),
 }
 MIN_COLS = 2
-EASTER_EGGS = {20: Wobbler, 40: snake.Intro, 200: Stars}
+EASTER_EGGS = {20: Wobbler, 40: snake.Intro, 60: Life, 200: Stars}
 MOUSE_EXPIRED = pg.event.custom_type()
 MOUSE_TIMEOUT = 1000
 MENU_ITEMS = [

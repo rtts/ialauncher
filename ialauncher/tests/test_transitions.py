@@ -20,6 +20,7 @@ from ialauncher.scenes.droste.wormhole import Landing
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
 from ialauncher.scenes.install import Install
+from ialauncher.scenes.life import Life
 from ialauncher.scenes.loading import Loading
 from ialauncher.scenes.starfield import Starfield, depth_at
 from ialauncher.scenes.stars import Stars
@@ -64,6 +65,12 @@ def menu_space(grid: Grid) -> Events:
 def zoom_to_snake(grid: Grid) -> Events:
     """Zoom out to one column short of Snake, and then one more."""
     grid.resize(39)
+    return key(pg.K_MINUS)
+
+
+def zoom_to_life(grid: Grid) -> Events:
+    """Zoom out to one column short of Life, and then one more."""
+    grid.resize(59)
     return key(pg.K_MINUS)
 
 
@@ -246,6 +253,10 @@ class TestGrid(HeadlessTestCase):
     def test_wobbler(self) -> Script:
         """Grid > zoom > Wobbler > Grid."""
         yield from self.expect(Grid(), zoom_to_wobbler, {Wobbler: key(pg.K_MINUS)})
+
+    def test_life(self) -> Script:
+        """Grid > zoom > Life > Grid."""
+        yield from self.expect(Grid(), zoom_to_life, {Life: key(pg.K_MINUS)})
 
     def test_stars(self) -> Script:
         """Grid > zoom > Stars > Hero."""

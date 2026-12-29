@@ -25,6 +25,7 @@ Scene transitions:
 - Grid > plus > Hero
 - Grid > zoom > Intro > Snake > Grid
 - Grid > zoom > Wobbler > Grid
+- Grid > zoom > Life > Grid
 - Grid > zoom > Stars > Hero
 - Grid > IDLE > Starfield
 - Starfield > collision > Fadein > Hero
