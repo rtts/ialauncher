@@ -146,24 +146,6 @@ class TestHero(HeadlessTestCase):
         self.assertIsNot(gamelist.get_current_game(), game)
         self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
-    def test_after_screensaver(self) -> Script:
-        """After the screensaver, a keystroke cancels autoplaying the game."""
-        self.qualify(gamelist.get_current_game())
-        hero = Hero(screensaver=True)
-        yield hero
-        self.assertTrue(hero.after_screensaver)
-        yield key(pg.K_RIGHT)
-        self.assertFalse(hero.after_screensaver)
-        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
-
-    def test_after_screensaver_unqualified(self) -> Script:
-        """After the screensaver, a game that doesn't qualify isn't autoplayed."""
-        self.qualify(gamelist.get_current_game()).autoplay = 0
-        hero = Hero(screensaver=True)
-        yield hero
-        self.assertFalse(hero.after_screensaver)
-        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
-
     def test_timer(self) -> Script:
         """The slideshow timer stops when Hero does."""
         set_timer = self.enterContext(

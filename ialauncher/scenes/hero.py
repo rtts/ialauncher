@@ -23,26 +23,15 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 ADVANCE = pg.event.custom_type()
-AFTERGLOW = 2000
 SLIDESHOW_KEYS = {pg.K_SPACE, pg.K_RETURN} | ARROW_KEYS | GRID_LARGER
 
 
 class Hero(Browse):
-    """A single title screen, full size, with an optional slideshow.
+    """A single title screen, full size, with an optional slideshow."""
 
-    After the screensaver collides with a star, show the title screen
-    for a moment, then autoplay the game, and show the next screensaver.
-
-    With the slideshow enabled, do the same without the screensaver.
-    """
-
-    def __init__(self, *, screensaver: bool = False) -> None:
+    def __init__(self) -> None:
         """Initialize."""
         super().__init__()
-        game = gamelist.get_current_game()
-        self.after_screensaver = bool(
-            screensaver and game and options.autoplay and Autoplay.qualifies(game)
-        )
         self.escape_held = False
         self.cache: dict[tuple[Game, tuple[int, int], int | None], pg.Surface] = {}
         self.handlers: dict[int, Callable[[], None]] = {
@@ -66,8 +55,7 @@ class Hero(Browse):
         Download the game first if needed. Escape aborts the download,
         and switches the CRT back on without the slideshow.
 
-        Switch the CRT back on with the next game, or after the
-        screensaver, continue with the screensaver. When the game can't
+        Switch the CRT back on with the next game. When the game can't
         be autoplayed, dissolve into the next game instead.
         """
         if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
@@ -75,25 +63,17 @@ class Hero(Browse):
         if event.type != ADVANCE:
             return super().handle(event)
         game = gamelist.get_current_game()
-        autoplay = bool(game and options.autoplay and Autoplay.qualifies(game))
-        if self.after_screensaver:
-            self.after_screensaver = False
-            then = self.screensaver()
-        else:
-            gamelist.select_game(gamelist.random_game())
-            if not autoplay:
-                return Dissolve(self)
-            then = CRTon(self)
-        if game and autoplay:
-            then = self.download_and_autoplay(game, then, aborted=CRTon(Hero()))
-        return CRToff(then)
+        gamelist.select_game(gamelist.random_game())
+        if not (game and options.autoplay and Autoplay.qualifies(game)):
+            return Dissolve(self)
+        aborted = CRTon(Hero())
+        return CRToff(self.download_and_autoplay(game, CRTon(self), aborted=aborted))
 
     @override
     def escape(self) -> NextScene:
         """Stop the slideshow for good and start the screensaver, once released."""
         if self.escape_held:
             return None
-        self.after_screensaver = False
         self.set_slideshow(enabled=False)
         return super().escape()
 
@@ -113,15 +93,9 @@ class Hero(Browse):
         return True
 
     def set_slideshow(self, *, enabled: bool) -> None:
-        """Start or stop the slideshow and the accompanying blinker.
-
-        After the screensaver, the timer runs once for a moment instead,
-        even without the slideshow.
-        """
+        """Start or stop the slideshow and the accompanying blinker."""
         self.slideshow_running = enabled and options.slideshow > 0
-        if self.after_screensaver:
-            pg.time.set_timer(ADVANCE, AFTERGLOW)
-        elif self.slideshow_running:
+        if self.slideshow_running:
             pg.time.set_timer(ADVANCE, max(1, options.slideshow * 1000))
         else:
             pg.time.set_timer(ADVANCE, 0)
@@ -136,9 +110,8 @@ class Hero(Browse):
 
     @override
     def keystroke(self, event: pg.event.Event, *, typed: bool) -> None:
-        """Stop the slideshow and reset self.after_screensaver on certain keys."""
+        """Start the slideshow with Space, and stop it on certain other keys."""
         if typed or event.key in SLIDESHOW_KEYS:
-            self.after_screensaver = False
             self.set_slideshow(enabled=event.key == pg.K_SPACE and not typed)
 
     @override

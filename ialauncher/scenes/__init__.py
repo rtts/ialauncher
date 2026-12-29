@@ -14,7 +14,6 @@ Scene transitions:
 - Hero > ADVANCE > CRToff > Download > Unzip > Autoplay > CRTon > Hero
 - Hero > space > Dissolve > Hero
 - Hero > ADVANCE > Dissolve > Hero
-- Hero > CRToff > Download > Unzip > Autoplay > Starfield
 - Hero > IDLE > Starfield
 - Hero > minus > Grid
 - Hero > plus > Droste

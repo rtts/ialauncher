@@ -8,7 +8,7 @@ from ialauncher.scenes import BLACK
 from ialauncher.scenes import starfield as starfield_module
 from ialauncher.scenes.fade import Fadein
 from ialauncher.scenes.grid import Grid
-from ialauncher.scenes.hero import Hero
+from ialauncher.scenes.hero import ADVANCE, Hero
 from ialauncher.scenes.starfield import Starfield
 from ialauncher.scenes.stars import Stars
 from ialauncher.tests.support import HeadlessTestCase, Script, key, screen
@@ -38,6 +38,21 @@ class TestStarfield(HeadlessTestCase):
             while isinstance(scene, Starfield):
                 scene = yield None
         self.assertIsInstance(scene, Fadein)
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_steered_collision(self) -> Script:
+        """Hero doesn't autoplay after colliding with a star without a landing."""
+        starfield = Starfield(Hero())
+        yield starfield
+        star = starfield.star(center=True)
+        self.qualify(star.game)
+        set_timer = self.enterContext(
+            mock.patch.object(pg.time, "set_timer", wraps=pg.time.set_timer)
+        )
+        starfield.collide(star)
+        yield from self.wait_for(Hero)
+        timers = [call.args for call in set_timer.call_args_list]
+        self.assertEqual({t for t in timers if t[0] == ADVANCE}, {(ADVANCE, 0)})
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
 

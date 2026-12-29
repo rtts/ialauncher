@@ -18,6 +18,7 @@ from ialauncher.scenes import BLACK, WARP_KEYS, WHITE, Scene, accelerate, hero
 from ialauncher.scenes.crt import CRToff, CRTon
 from ialauncher.scenes.droste.wormhole import Landing, Wormhole
 from ialauncher.scenes.fade import Fadein
+from ialauncher.scenes.play import Autoplay
 from ialauncher.utils import ASPECT_RATIO, letterbox, sharp_scale
 
 if TYPE_CHECKING:
@@ -260,12 +261,12 @@ class Starfield(Scene):
         ready = hit is self.center and self.landing and self.landing.ready
         landing = self.landing if ready else None
         gamelist.select_game(landing.game if landing else hit.game)
-        then = hero.Hero(screensaver=True)
         if landing:
-            arrival = self.autoplay(landing.game) if then.after_screensaver else then
-            self.then = Wormhole(landing, self.growth, arrival)
+            autoplay = options.autoplay and Autoplay.qualifies(landing.game)
+            then = self.autoplay(landing.game) if autoplay else hero.Hero()
+            self.then = Wormhole(landing, self.growth, then)
         else:
-            self.then = Fadein(then, color=WHITE)
+            self.then = Fadein(hero.Hero(), color=WHITE)
         center_x, center_y = self.screen.get_rect().center
         height = self.screen.get_height()
         width = round(height * ASPECT_RATIO)

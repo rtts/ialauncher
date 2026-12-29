@@ -11,7 +11,6 @@ import pygame as pg
 
 from ialauncher import config, options, scenes
 from ialauncher.gamelist import gamelist
-from ialauncher.scenes import hero as hero_module
 from ialauncher.scenes import snake
 from ialauncher.scenes.browse import IDLE
 from ialauncher.scenes.crt import CRToff
@@ -189,12 +188,6 @@ class TestHero(HeadlessTestCase):
         """Hero > ADVANCE > CRToff > Download > Unzip > Autoplay > CRTon > Hero."""
         self.qualify(gamelist.get_current_game())
         yield from self.expect(Hero(), pg.event.Event(ADVANCE))
-
-    def test_after_screensaver(self) -> Script:
-        """Hero > CRToff > Download > Unzip > Autoplay > Starfield."""
-        self.enterContext(mock.patch.object(hero_module, "AFTERGLOW", 1))
-        self.qualify(gamelist.get_current_game())
-        yield from self.expect(Hero(screensaver=True))
 
     def test_idle(self) -> Script:
         """Hero > IDLE > Starfield."""
