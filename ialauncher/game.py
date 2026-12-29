@@ -111,7 +111,7 @@ class Game:
         self.scummvm_args = (metadata.get("scummvm_args") or "").split()
         self.emulator_start = metadata.get("emulator_start")
         self.autoplay = metadata.getint("autoplay", fallback=0)
-        self.jukebox = metadata.getboolean("jukebox", fallback=True)
+        self.jukebox = metadata.get("jukebox")
         self.dosbox_settings = {key: metadata.get(key) for key in DOSBOX_SETTINGS}
         self.root = metadata.get("root", "")
         self.join = metadata.get("join", "")

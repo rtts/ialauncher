@@ -4,6 +4,7 @@ import random
 import re
 from array import array
 from dataclasses import dataclass
+from functools import cached_property
 from itertools import pairwise
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -13,7 +14,7 @@ from urllib.parse import quote
 import pygame as pg
 
 from ialauncher import audio, options
-from ialauncher.game import user_agent
+from ialauncher.game import Game, user_agent
 from ialauncher.gamelist import gamelist
 from ialauncher.utils import tls_context
 
@@ -102,11 +103,18 @@ class Track:
 class CD:
     """An audio CD, read from a cue sheet."""
 
-    def __init__(self, cue: Path, title: str | None = None) -> None:
-        """Read the cue sheet and put the playable tracks in the playlist."""
-        self.cue = cue
-        self.title = title or cue.stem
-        self.playlist = [track for track in self.read_cue() if track.playable]
+    def __init__(self, game: Game, cue: str) -> None:
+        """Remember the cue sheet, given relative to the game's data directory."""
+        self.game = game
+        self.cue = game.datadir / cue
+        self.title = game.identifier
+
+    @cached_property
+    def playlist(self) -> list[Track]:
+        """Return the playable tracks, or none if the game isn't ready."""
+        if not self.game.is_ready():
+            return []
+        return [track for track in self.read_cue() if track.playable]
 
     def read_cue(self) -> list[Track]:
         """Return the tracks in the cue sheet with their sector ranges."""
@@ -189,7 +197,7 @@ class Escalier:
 
 
 class Jukebox(Thread):
-    """Play random tracks from random CDs beneath the games directory."""
+    """Play random tracks from random CDs of the downloaded games."""
 
     def __init__(self) -> None:
         """Prepare to play CDs."""
@@ -199,31 +207,19 @@ class Jukebox(Thread):
         self.stopped = Event()
         self.lock = Lock()
 
-    def cds(self) -> list[CD]:
-        """Return playable CDs."""
-        games_dir = options.games_dir
-        if games_dir is None:
-            return []
-        excluded = {game.identifier for game in gamelist.all_games if not game.jukebox}
-        cds = []
-        for path in games_dir.glob("*/**/*"):
-            if self.stopped.is_set():
-                # Starfield has quit, so should we.
-                return []
-            if path.suffix.lower() != ".cue":
-                continue
-            identifier = path.relative_to(games_dir).parts[0]
-            if identifier not in excluded:
-                cds.append(CD(path, identifier))
-        return [cd for cd in cds if cd.playlist]
-
     def run(self) -> None:
         """Keep playing random tracks from random CDs."""
-        sources: list[CD | Escalier] = [*self.cds()]
-        if options.games_dir is not None:
-            sources.append(Escalier(options.games_dir))
+        if options.games_dir is None:
+            return
+        sources: list[CD | Escalier] = [
+            CD(game, game.jukebox) for game in gamelist.all_games if game.jukebox
+        ]
+        sources.append(Escalier(options.games_dir))
         while sources and not self.stopped.is_set():
             source = random.choice(sources)  # noqa: S311
+            if not source.playlist:
+                sources.remove(source)
+                continue
             index = random.randrange(len(source.playlist))  # noqa: S311
             item = source.playlist[index]
             try:
@@ -233,8 +229,6 @@ class Jukebox(Thread):
                     keep_playing = self.play_track(source.title, item)
             except Exception:  # noqa: BLE001 - a download can raise anything
                 source.playlist.pop(index)
-                if not source.playlist:
-                    sources.remove(source)
                 continue
             if not keep_playing:
                 return
