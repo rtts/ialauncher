@@ -55,11 +55,13 @@ class Browse(Scene):
         self.slideshow_running = False
         self.blinking = False
         self.dot_phase = 0
+        self.escape_held = False
         super().__init__()
 
     @override
     def start(self) -> NextScene:
-        """Restart the blink and idle timers."""
+        """Restart the blink and idle timers, and ignore Escape until it's released."""
+        self.escape_held = pg.key.get_pressed()[pg.K_ESCAPE]
         self.blink(restart=True)
         pg.time.set_timer(IDLE, options.idle * 1000)
         return None
@@ -81,6 +83,8 @@ class Browse(Scene):
     def handle(self, event: pg.event.Event) -> NextScene:
         """Handle mouse and keyboard input, and start screensaver when idle."""
         next_scene = None
+        if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
+            self.escape_held = False
         if event.type in INPUT_EVENTS:
             pg.time.set_timer(IDLE, options.idle * 1000)
         if event.type == IDLE:
@@ -204,10 +208,10 @@ class Browse(Scene):
         - Tab: toggle "favorites"
         - Any character: append to filter query
         - Backspace: end filtering
-        - Esc: start the screensaver, or whatever escape() does instead
+        - Esc: start the screensaver, once released
         """
         if event.key == pg.K_ESCAPE:
-            return self.escape()
+            return None if self.escape_held else self.escape()
         typing = self.typing
         new_query = self.typeable(event) and event.key not in COMMAND_KEYS
         if new_query and gamelist.query and not typing:

@@ -3,6 +3,7 @@
 import math
 import time
 from collections.abc import Iterator
+from itertools import islice
 from typing import override
 
 import pygame as pg
@@ -20,12 +21,14 @@ from ialauncher.scenes import (
     Scene,
     accelerate,
 )
-from ialauncher.scenes.droste.library import get_library, title
+from ialauncher.scenes.droste.library import PIXELS, get_library, title
 from ialauncher.scenes.droste.tiles import BUDGET, Tiled, draw_part, run
-from ialauncher.utils import letterbox
+from ialauncher.utils import letterbox, sharp_scale
 
 ROWS = 4
 PAN_SPEED = 0.25
+NUDGE = 0.0172
+NUDGES = 4
 LOOKAHEAD = 2
 CHILDREN = 9
 ANCESTORS = 4
@@ -58,13 +61,13 @@ class Droste(Scene):
         self.zoom = 1.0
         self.held: set[int] = set()
         self.kept: set[Layer] = set()
-        self.pending = False
+        self.pending = True
+        self.entrance = self.enter()
         self.ticks = 0
 
     @override
     def start(self) -> NextScene:
-        """Prepare the first layer."""
-        self.base.prepare(letterbox(self.screen.get_rect()), math.inf, mosaic=True)
+        """Keep zooming in if plus is still held."""
         pressed = pg.key.get_pressed()
         self.held = {key for key in GRID_SMALLER if pressed[key]}
         self.ticks = pg.time.get_ticks()
@@ -96,12 +99,42 @@ class Droste(Scene):
     def update(self) -> NextScene:
         """Move as far as time allows, prepare what's needed, and draw it."""
         now = pg.time.get_ticks()
+        if not run(self.entrance, 0):
+            self.ticks = now
+            return None
         rect = letterbox(self.screen.get_rect())
         self.move((now - self.ticks) / 1000)
         self.ticks = now
         self.prepare(rect)
         self.draw()
         return None
+
+    def enter(self) -> Iterator[None]:
+        """Nudge a picture of the previous frame while preparing the first layer.
+
+        Each frame does a fixed amount of work, so that slower work
+        results in a slower nudge.
+        """
+        rect = letterbox(self.screen.get_rect())
+        picture = self.screen.subsurface(rect).copy()
+        width, height = self.base.size
+        for _ in work(self.base.matching, width * height // PIXELS):
+            self.nudge(picture)
+            yield
+        self.base.prepare(rect, 0, mosaic=True)
+        for _ in work(self.base.rendering, height // ROWS):
+            self.nudge(picture)
+            yield
+
+    def nudge(self, picture: pg.Surface) -> None:
+        """Zoom in a tiny bit, and draw the picture instead of the layers."""
+        self.zoom *= 2**NUDGE
+        rect = letterbox(self.screen.get_rect())
+        (width, height), origin = self.place(rect)
+        self.screen.fill(BLACK)
+        self.screen.set_clip(rect)
+        self.screen.blit(sharp_scale(picture, (round(width), round(height))), origin)
+        self.screen.set_clip(None)
 
     def move(self, seconds: float) -> None:
         """Change the warp, then pan and zoom in the direction of the held keys."""
@@ -363,6 +396,14 @@ class Layer(Tiled):
         image = pg.transform.smoothscale(mosaic.subsurface(area), visible.size)
         image.set_alpha(round(255 * level))
         screen.blit(image, visible)
+
+
+def work(job: Iterator[None], steps: int) -> Iterator[None]:
+    """Run the job of about this many steps in at most NUDGES equal parts."""
+    part = steps // NUDGES + 1
+    while sum(1 for _ in islice(job, part)) == part:
+        yield
+    yield
 
 
 def locate(layer: Layer, point: Point) -> tuple[Layer, Point]:

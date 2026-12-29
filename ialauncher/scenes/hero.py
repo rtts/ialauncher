@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, override
 import pygame as pg
 
 from ialauncher import options
+from ialauncher.bios import held_keys
 from ialauncher.cga import cga
 from ialauncher.engine import NextScene
 from ialauncher.game import Game
@@ -32,7 +33,7 @@ class Hero(Browse):
     def __init__(self) -> None:
         """Initialize."""
         super().__init__()
-        self.escape_held = False
+        self.held: set[int] = set()
         self.cache: dict[tuple[Game, tuple[int, int], int | None], pg.Surface] = {}
         self.handlers: dict[int, Callable[[], None]] = {
             pg.K_RIGHT: gamelist.next_game,
@@ -43,8 +44,8 @@ class Hero(Browse):
 
     @override
     def start(self) -> NextScene:
-        """Start the slideshow timer if needed."""
-        self.escape_held = pg.key.get_pressed()[pg.K_ESCAPE]
+        """Start the slideshow timer if needed, and note which keys are still held."""
+        self.held = set(held_keys)
         self.set_slideshow(enabled=self.slideshow_running)
         return super().start()
 
@@ -58,8 +59,8 @@ class Hero(Browse):
         Switch the CRT back on with the next game. When the game can't
         be autoplayed, dissolve into the next game instead.
         """
-        if event.type == pg.KEYUP and event.key == pg.K_ESCAPE:
-            self.escape_held = False
+        if event.type == pg.KEYUP:
+            self.held.discard(event.key)
         if event.type != ADVANCE:
             return super().handle(event)
         game = gamelist.get_current_game()
@@ -71,9 +72,7 @@ class Hero(Browse):
 
     @override
     def escape(self) -> NextScene:
-        """Stop the slideshow for good and start the screensaver, once released."""
-        if self.escape_held:
-            return None
+        """Stop the slideshow for good and start the screensaver."""
         self.set_slideshow(enabled=False)
         return super().escape()
 
@@ -119,7 +118,7 @@ class Hero(Browse):
         """Zoom, start the game, advance the slideshow, or move to another game."""
         if event.key in GRID_LARGER:
             return grid.Grid()
-        if event.key in GRID_SMALLER:
+        if event.key in GRID_SMALLER - self.held:
             game = gamelist.get_current_game()
             return Droste(game, self) if game and game.thumbnails else None
         if event.key == pg.K_RETURN:

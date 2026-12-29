@@ -21,7 +21,7 @@ Scene transitions:
 - Grid > click > Download > Unzip > Play > Grid
 - Grid > ctrl-click > Download > Unzip > Grid
 - Grid > right-click, space > Download > Unzip > Autoplay > Grid
-- Grid > escape > Hero
+- Grid > escape > Starfield
 - Grid > plus > Hero
 - Grid > zoom > Intro > Snake > Grid
 - Grid > zoom > Wobbler > Grid

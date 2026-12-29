@@ -284,6 +284,8 @@ class Grid(Browse):
             return True
         if event.type in (pg.KEYDOWN, pg.MOUSEBUTTONDOWN, pg.MOUSEWHEEL):
             self.menu = None
+            if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
+                self.escape_held = True
             if event.type == pg.MOUSEBUTTONDOWN and event.button == pg.BUTTON_LEFT:
                 return True
             return event.type == pg.KEYDOWN and event.key in (
@@ -319,11 +321,6 @@ class Grid(Browse):
         elif event.x or event.y:
             self.scroll_by(-event.y, event.x)
         return None
-
-    @override
-    def escape(self) -> NextScene:
-        """Go back to Hero."""
-        return hero.Hero()
 
     @override
     def navigate(self, event: pg.event.Event) -> NextScene:

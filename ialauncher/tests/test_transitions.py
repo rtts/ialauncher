@@ -226,7 +226,7 @@ class TestGrid(HeadlessTestCase):
         yield from self.expect(Grid(), menu_space)
 
     def test_escape(self) -> Script:
-        """Grid > escape > Hero."""
+        """Grid > escape > Starfield."""
         yield from self.expect(Grid(), key(pg.K_ESCAPE))
 
     def test_plus(self) -> Script:

@@ -7,6 +7,7 @@ import pygame as pg
 from ialauncher import options
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes.download import Download
+from ialauncher.scenes.droste.droste.droste import Droste
 from ialauncher.scenes.grid import Grid
 from ialauncher.scenes.hero import ADVANCE, Hero
 from ialauncher.scenes.play import Play
@@ -31,6 +32,16 @@ class TestHero(HeadlessTestCase):
         ):
             yield key(arrow)
             self.assertEqual(gamelist.current_game, current)
+        self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
+
+    def test_hold_plus(self) -> Script:
+        """Holding plus in Grid stops at Hero, until it's pressed again."""
+        yield Grid()
+        press, release = key(pg.K_PLUS)
+        self.assertIsInstance((yield press), Hero)
+        self.assertIsInstance((yield press), Hero)
+        self.assertIsInstance((yield release), Hero)
+        self.assertIsInstance((yield press), Droste)
         self.assertIsNone((yield key(pg.K_q, pg.KMOD_LCTRL)))
 
     def test_typed_space(self) -> Script:

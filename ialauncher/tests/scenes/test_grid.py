@@ -8,6 +8,7 @@ from ialauncher import engine
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import play
 from ialauncher.scenes.grid import Grid
+from ialauncher.scenes.starfield import Starfield
 from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.wobbler import Wobbler
 from ialauncher.tests.support import HeadlessTestCase, Script, click, key
@@ -45,6 +46,28 @@ class TestGrid(HeadlessTestCase):
                 if scene is Wobbler:
                     self.assertIs((yield [press, release]), grid)
         self.assertEqual(len(self.emulators), 1)
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_escape(self) -> Script:
+        """Escape toggles the screensaver, but only once until released."""
+        grid = Grid()
+        yield grid
+        press, release = key(pg.K_ESCAPE)
+        grid.resize(5)
+        self.assertIsInstance((yield press), Starfield)
+        self.assertIsInstance((yield press), Starfield)
+        self.assertIsInstance((yield release), Starfield)
+        self.assertIs((yield press), grid)
+        self.assertIs((yield press), grid)
+        self.assertEqual(grid.cols, 5)
+        yield release
+        _, cell = next(grid.cells())
+        yield click(cell.center, pg.BUTTON_RIGHT)
+        self.assertIs((yield press), grid)
+        self.assertIsNone(grid.menu)
+        self.assertIs((yield press), grid)
+        yield release
+        self.assertIsInstance((yield press), Starfield)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_select(self) -> Script:
