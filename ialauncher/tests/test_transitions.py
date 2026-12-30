@@ -81,8 +81,8 @@ def zoom_to_wobbler(grid: Grid) -> Events:
 
 
 def zoom_to_stars(grid: Grid) -> Events:
-    """Zoom out to one column short of Stars, and then one more."""
-    grid.resize(199)
+    """Zoom out as far as possible, and then one more."""
+    grid.resize(grid.screen.get_width())
     return key(pg.K_MINUS)
 
 

@@ -43,7 +43,8 @@ GRID_SCROLLS = {
     pg.K_UP: (-1, 0),
 }
 MIN_COLS = 2
-EASTER_EGGS = {20: Wobbler, 40: snake.Intro, 60: Life, 200: Stars}
+EASTER_EGGS = {20: Wobbler, 40: snake.Intro, 60: Life}
+SMALLEST_TILE = 4, 3
 MOUSE_EXPIRED = pg.event.custom_type()
 MOUSE_TIMEOUT = 1000
 MENU_ITEMS = [
@@ -217,12 +218,14 @@ class Grid(Browse):
             reached = min(old_cols, cols) <= hidden_cols <= max(old_cols, cols)
             if reached and old_cols != hidden_cols and gamelist.games:
                 return scene(self)
+        if cols > old_cols and self.tile_size <= SMALLEST_TILE and gamelist.games:
+            return Stars(self)
         return None
 
     def resize(self, cols: int) -> None:
         """Change the number of columns, keeping the selected game under the pointer."""
         self.cols = cols
-        while self.cols > MIN_COLS and min(self.tile_size) < 1:
+        while self.cols > MIN_COLS and self.tile_size < SMALLEST_TILE:
             self.cols -= 1
         self.scroll_y = 0
         self.cache = {}

@@ -7,7 +7,7 @@ import pygame as pg
 from ialauncher import engine
 from ialauncher.gamelist import gamelist
 from ialauncher.scenes import play
-from ialauncher.scenes.grid import Grid
+from ialauncher.scenes.grid import SMALLEST_TILE, Grid
 from ialauncher.scenes.starfield import Starfield
 from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.wobbler import Wobbler
@@ -36,7 +36,7 @@ class TestGrid(HeadlessTestCase):
         yield grid
         self.keep_running = True
         press, release = key(pg.K_MINUS)
-        for cols, scene in ((20, Wobbler), (200, Stars)):
+        for cols, scene in ((20, Wobbler), (grid.screen.get_width(), Stars)):
             with self.subTest(scene=scene.__name__):
                 grid.resize(cols - 1)
                 self.assertIsInstance((yield press), scene)
@@ -46,6 +46,19 @@ class TestGrid(HeadlessTestCase):
                 if scene is Wobbler:
                     self.assertIs((yield [press, release]), grid)
         self.assertEqual(len(self.emulators), 1)
+        self.assertIsNone((yield pg.event.Event(pg.QUIT)))
+
+    def test_smallest(self) -> Script:
+        """Stars starts as soon as the title screens are 4x3 pixels."""
+        grid = Grid()
+        yield grid
+        grid.resize(61)
+        while grid.tile_size > SMALLEST_TILE:
+            self.assertIs(grid.zoom(grid.cols + 1) is None, grid.tile_size > (4, 3))
+        self.assertEqual(grid.tile_size, (4, 3))
+        cols = grid.cols
+        self.assertIsNone(grid.zoom(cols - 1))
+        self.assertIsInstance(grid.zoom(cols), Stars)
         self.assertIsNone((yield pg.event.Event(pg.QUIT)))
 
     def test_escape(self) -> Script:
