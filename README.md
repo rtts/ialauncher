@@ -1,24 +1,26 @@
+> Hurrah, [version 3 has arrived](https://github.com/rtts/ialauncher/releases/tag/3.0.0)!
+> In an [actual spaceship](https://github.com/rtts/ialauncher/blob/3.0.0/ialauncher/scenes/__init__.py#L96-L151)!<br>
+> It's pretty much perfect now, so expect only small tweaks and the
+> occasional bug fix from here on out.<br>
+> See you in decades!
+
+
 IA Launcher
 ===========
 
-***The games launcher I
-[promised](https://github.com/rtts/ialauncher/blob/main/ialauncher/scenes/__init__.py#L96-L151)
-my nine-year-old self.***
+***The greatest games launcher ever***
 
 IA Launcher lets you browse and play a carefully curated collection of
 [3000 MS-DOS games](https://ialauncher.created.today/games.htm). It
-comes with custom start commands for each game, patches to skip the
-copy protection, and even some fixes for
+comes with custom start commands, patches that make games play
+themselves, and even some fixes for
 [decades-old bugs](https://github.com/rtts/ialauncher/commit/c3d8c07f51396815875fbe35a68952056e104510)!
 
-If you stay absolutely still, it turns into a screensaver that
-downloads and plays random games for up to
-[1 hour](https://github.com/rtts/ialauncher/blob/main/games/Skunny%20Kart/metadata.ini#L15)
-each, slowly accumulating the entire collection (140 GB). This takes
-months, but still consumes the Internet Archive's precious resources,
-so please consider donating at https://archive.org/donate
-
-![Screenshot of IA Launcher](https://ialauncher.created.today/imgur.jpg)
+It doubles as a screensaver that downloads and plays games for
+[up to 1 hour](https://github.com/rtts/ialauncher/blob/main/games/Skunny%20Kart/metadata.ini#L15)
+each, slowly accumulating the entire collection (140 GB) over several
+months. Even so, this consumes the Internet Archive's precious
+resources, so please consider donating at https://archive.org/donate
 
 
 Installation
