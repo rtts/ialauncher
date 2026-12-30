@@ -9,7 +9,6 @@ from ialauncher import audio, options, vga
 from ialauncher.bios import speaker
 from ialauncher.config import default_games_dir, read_games_dir, write_games_dir
 from ialauncher.engine import NextScene
-from ialauncher.gamelist import gamelist
 from ialauncher.scenes import WHITE, Scene, TitleScreen, popup
 from ialauncher.utils import show_error
 
@@ -20,10 +19,8 @@ WELCOME = """\
 Welcome to the greatest games launcher ever!
 
 If you leave IA Launcher running as a screensaver,
-it will slowly download {count:,} MS-DOS games from
-the Internet Archive and play them on its own. The
-amount of game data will asymptotically approach a
-total of about {size:,} GB.
+it will slowly download 3000 MS-DOS games from
+the Internet Archive and play them on its own.
 
 Where would you like to store the games?"""
 CONFIRMATION = """\
@@ -71,11 +68,6 @@ class Install(TitleScreen):
         audio.keep_open()
         self.draw_progress(1)
         return None
-
-    @override
-    def overlay_state(self) -> object:
-        """Return the text, cursor, mode, and whether the cursor blinks on."""
-        return self.text, self.cursor, self.confirming, vga.buffer.blink_on
 
     @override
     def draw_overlay(self) -> None:
@@ -162,11 +154,8 @@ class Install(TitleScreen):
 
     def draw_dialog(self) -> None:
         """Draw the welcome popup with a blinking cursor."""
-        games = gamelist.all_games
-        size = round(sum(game.size or 0 for game in games) / 1e9)
-        welcome = WELCOME.format(count=len(games), size=size)
-        lines = [(line, WHITE) for line in welcome.splitlines()]
-        lines += [("", WHITE), (PROMPT + self.visible_text(), WHITE)]
+        text = [*WELCOME.splitlines(), "", PROMPT + self.visible_text()]
+        lines = [(line, WHITE) for line in text]
         left, top = popup(lines, (WHITE, BLUE), COLUMNS)
         column = len(PROMPT) + self.cursor - self.offset
         vga.buffer.cursor = left + column, top + len(lines) - 1

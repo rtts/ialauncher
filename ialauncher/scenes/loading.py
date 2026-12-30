@@ -69,12 +69,12 @@ class Loading(TitleScreen):
         except MetadataError as e:
             show_error(str(e))
             return False
+        finished = self.total - len(self.todo)
+        self.draw_progress(finished / max(self.total, 1))
         if not self.todo:
             if not checking:
                 return self.done()
             self.clock.tick(30)
-        finished = self.total - len(self.todo)
-        self.draw_progress(finished / max(self.total, 1))
         return None
 
     @override
@@ -116,4 +116,7 @@ class Loading(TitleScreen):
         games = (game for game in gamelist.games if game.identifier == current)
         gamelist.select_game(next(games, None) or gamelist.random_game())
         gamelist.load_titlescreens()
-        return Install(Dissolve(Hero()), first_run=Dissolve(Starfield(Hero())))
+        starfield = Dissolve(Starfield(Hero()))
+        return Install(
+            Dissolve(Hero()) if gamelist.loader else starfield, first_run=starfield
+        )

@@ -3,6 +3,7 @@
 Scene transitions:
 
 - Loading > Install > Dissolve > Hero
+- Loading > Install > Dissolve > Starfield
 - Loading > escape > quit
 - Install > Dissolve > Hero
 - Install > enter > Dissolve > Starfield
@@ -41,7 +42,10 @@ Scene transitions:
 """
 
 import math
+import random
+import time
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 from typing import override
 
@@ -147,26 +151,27 @@ class TitleScreen(Scene):
     """
 
     RESOLUTION = 320, 200
-    BAR = pg.Rect(102, 171, 116, 8)
+    BAR = pg.Rect(102, 175, 115, 8)
+    LOGO = 159.5, 75
+    COUNT = 300
+    COLORS = WHITE, CYAN, MAGENTA
+    SPEED = 0.1
+    SPREAD = 10, 150
 
     def __init__(self) -> None:
-        """Load the title screen and draw the progress bar gradient."""
+        """Load the title screen and prepare the progress bar gradient."""
         self.canvas = pg.Surface(self.RESOLUTION)
         self.title = pg.image.load(Path(__file__).parent.parent / "title.png")
         self.gradient = gradient(self.BAR.size, MAGENTA, CYAN)
-        self.drawn: tuple[object, ...] | None = None
         super().__init__()
 
     def draw_progress(self, fraction: float) -> None:
-        """Draw the title screen with the progress bar up to fraction, if changed."""
+        """Draw the title screen with the progress bar up to fraction."""
         progress = self.gradient.get_rect()
         progress.width = int(progress.width * fraction)
-        state = (progress.width, self.screen.get_size(), self.overlay_state())
-        if state == self.drawn:
-            self.unchanged = True
-            return
-        self.drawn = state
         canvas = self.canvas
+        canvas.fill(BLACK)
+        self.draw_stars()
         canvas.blit(self.title, (0, 0))
         canvas.blit(self.gradient, self.BAR, progress)
         self.screen.fill(BLACK)
@@ -175,12 +180,42 @@ class TitleScreen(Scene):
         vga.buffer.clear()
         self.draw_overlay()
 
+    def draw_stars(self) -> None:
+        """Draw single-pixel stars that fly from behind the logo past the edges."""
+        now = time.perf_counter() * self.SPEED
+        left, top = self.LOGO
+        for dx, dy, phase, lifetime, color in self.stars():
+            age = (now + phase) % lifetime
+            distance = age / (1 - age)
+            x, y = left + dx * distance, top + dy * distance
+            self.canvas.set_at((math.floor(x), math.floor(y)), color)
+
+    @staticmethod
+    @cache
+    def stars() -> list[tuple[float, float, float, float, tuple[int, int, int]]]:
+        """Return the direction, phase, lifetime and color of each star."""
+        x, y = TitleScreen.LOGO
+        width, height = TitleScreen.RESOLUTION
+        edge = math.hypot(max(x, width - x), max(y, height - y))
+        stars = []
+        for _ in range(TitleScreen.COUNT):
+            angle = random.uniform(0, 2 * math.pi)  # noqa: S311
+            spread = random.uniform(*TitleScreen.SPREAD)  # noqa: S311
+            dx, dy = spread * math.cos(angle), spread * math.sin(angle)
+            lifetime = edge / (edge + spread)
+            phase = random.uniform(0, lifetime)  # noqa: S311
+            color = random.choice(TitleScreen.COLORS)  # noqa: S311
+            stars.append((dx, dy, phase, lifetime, color))
+        return stars
+
     def draw_overlay(self) -> None:
         """Draw on top of the title screen."""
 
-    def overlay_state(self) -> object:
-        """Return what draw_overlay() depends on, to redraw only when it changes."""
-        return None
+    @override
+    def get_events(self) -> list[pg.event.Event]:
+        """Cap the frame rate at 30fps."""
+        self.clock.tick(30)
+        return pg.event.get()
 
 
 class Blackout(Scene):

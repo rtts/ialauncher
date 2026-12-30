@@ -10,8 +10,9 @@ from unittest import mock
 import pygame as pg
 
 from ialauncher import config, options, scenes
-from ialauncher.gamelist import gamelist
-from ialauncher.scenes import snake
+from ialauncher.game import Game
+from ialauncher.gamelist import Gamelist, gamelist
+from ialauncher.scenes import loading, snake
 from ialauncher.scenes.browse import IDLE
 from ialauncher.scenes.crt import CRToff
 from ialauncher.scenes.dissolve import Dissolve
@@ -26,7 +27,16 @@ from ialauncher.scenes.starfield import Starfield, depth_at
 from ialauncher.scenes.stargate import Stargate
 from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.wobbler import Wobbler
-from ialauncher.tests.support import Events, HeadlessTestCase, Script, click, key
+from ialauncher.tests.support import (
+    GAMES_DIR,
+    Events,
+    HeadlessTestCase,
+    Script,
+    add_game,
+    click,
+    find_games,
+    key,
+)
 from ialauncher.utils import letterbox
 
 
@@ -151,6 +161,15 @@ class TestLoading(HeadlessTestCase):
 
     def test_loaded(self) -> Script:
         """Loading > Install > Dissolve > Hero."""
+        yield from self.expect(Loading())
+
+    def test_cached(self) -> Script:
+        """Loading > Install > Dissolve > Starfield."""
+        path = GAMES_DIR / find_games(GAMES_DIR)[0]
+        cached = dict(Game(path).config["metadata"]), pg.Surface((320, 200))
+        cache = [path.name], iter([cached])
+        self.enterContext(mock.patch.object(loading, "read_cache", return_value=cache))
+        self.enterContext(mock.patch.object(Gamelist, "add", add_game))
         yield from self.expect(Loading())
 
     def test_escape(self) -> Script:

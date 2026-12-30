@@ -2,7 +2,7 @@ IA Launcher
 ===========
 
 ***The games launcher I
-[promised](https://github.com/rtts/ialauncher/blob/main/ialauncher/scenes/__init__.py#L91-L145)
+[promised](https://github.com/rtts/ialauncher/blob/main/ialauncher/scenes/__init__.py#L96-L151)
 my nine-year-old self.***
 
 IA Launcher lets you browse and play a carefully curated collection of
@@ -29,19 +29,15 @@ Installation
 First, install the following dependencies.
 
 - [Python](https://www.python.org/) version 3.12 or higher.
-- [Pygame CE](https://pyga.me/) version 2.5.8 or higher.
 - [DOSBox Staging](https://www.dosbox-staging.org/) version 0.83.0 or higher.
 
-Then, clone this repository and run:
+Then, run:
 
-    python3 -m ialauncher
-
-(The [version on PyPI](https://pypi.org/project/ialauncher/) is
-outdated, so don't use it until it's been brought up-to-date again.)
+    pip install ialauncher
 
 ### Windows
 
-Simply download and run
+Download and run
 [ialauncher-3.0.0-amd64.msi](https://rtts.eu/ialauncher-3.0.0-amd64.msi).
 
 Windows itself is also [included](https://github.com/rtts/win311) as a

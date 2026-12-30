@@ -49,6 +49,8 @@ class Download(TitleScreen):
                     self.game.download_failed = True
                 elif thread.error:
                     show_error(thread.error)
+            elif thread is not None and thread.fetching:
+                self.draw_progress(thread.progress)
             return self.then
         if thread.fetching:
             self.draw_progress(thread.progress)
