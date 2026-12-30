@@ -23,6 +23,7 @@ from ialauncher.scenes.install import Install
 from ialauncher.scenes.life import Life
 from ialauncher.scenes.loading import Loading
 from ialauncher.scenes.starfield import Starfield, depth_at
+from ialauncher.scenes.stargate import Stargate
 from ialauncher.scenes.stars import Stars
 from ialauncher.scenes.wobbler import Wobbler
 from ialauncher.tests.support import Events, HeadlessTestCase, Script, click, key
@@ -71,6 +72,14 @@ def zoom_to_snake(grid: Grid) -> Events:
 def zoom_to_life(grid: Grid) -> Events:
     """Zoom out to one column short of Life, and then one more."""
     grid.resize(59)
+    return key(pg.K_MINUS)
+
+
+def zoom_to_stargate(grid: Grid) -> Events:
+    """Zoom out to one column short of Stargate, and then one more."""
+    for game in gamelist.games:
+        game.load_titlescreen()
+    grid.resize(79)
     return key(pg.K_MINUS)
 
 
@@ -257,6 +266,10 @@ class TestGrid(HeadlessTestCase):
     def test_life(self) -> Script:
         """Grid > zoom > Life > Grid."""
         yield from self.expect(Grid(), zoom_to_life, {Life: key(pg.K_MINUS)})
+
+    def test_stargate(self) -> Script:
+        """Grid > zoom > Stargate > Grid."""
+        yield from self.expect(Grid(), zoom_to_stargate, {Stargate: key(pg.K_MINUS)})
 
     def test_stars(self) -> Script:
         """Grid > zoom > Stars > Hero."""

@@ -52,7 +52,7 @@ class TestGrid(HeadlessTestCase):
         """Stars starts as soon as the title screens are 4x3 pixels."""
         grid = Grid()
         yield grid
-        grid.resize(61)
+        grid.resize(81)
         while grid.tile_size > SMALLEST_TILE:
             self.assertIs(grid.zoom(grid.cols + 1) is None, grid.tile_size > (4, 3))
         self.assertEqual(grid.tile_size, (4, 3))
