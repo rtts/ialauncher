@@ -2,7 +2,10 @@ import os
 import re
 import sys
 import tomllib
+from datetime import datetime
 
+import msilib
+from cabarchive import CabArchive, CabFile
 from cx_Freeze import Executable, setup
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,6 +16,20 @@ with open("pyproject.toml", "rb") as f:
     project = tomllib.load(f)["project"]
 with open("ialauncher/__init__.py", encoding="utf-8") as f:
     version = re.search(r'^__version__ = "(.+)"$', f.read(), re.MULTILINE).group(1)
+
+
+def create_cabinet(filename, files):
+    """Create a compressed cabinet, because Wine's FCICreate doesn't compress."""
+    cabinet = CabArchive()
+    for path, name in files:
+        mtime = datetime.fromtimestamp(os.path.getmtime(path))
+        with open(path, "rb") as f:
+            cabinet[name] = CabFile(f.read(), mtime=mtime)
+    with open(filename, "wb") as f:
+        f.write(cabinet.save(compress=True, sort=False))
+
+
+msilib.FCICreate = create_cabinet
 
 setup(
     name="IA Launcher",

@@ -39,15 +39,15 @@ if [ ! -f "$python" ]; then
         Include_test=0 Include_launcher=0 Shortcuts=0 AssociateFiles=0
 fi
 
-echo "Installing cx_Freeze and pygame-ce ..."
-wine "$python" -m pip install -q --disable-pip-version-check --no-warn-script-location --upgrade cx_Freeze pygame-ce
+echo "Installing cx_Freeze, cabarchive and pygame-ce ..."
+wine "$python" -m pip install -q --disable-pip-version-check --no-warn-script-location --upgrade cx_Freeze cabarchive pygame-ce
 
 echo "Copying source files ..."
 mkdir "$work/src"
 git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$work/src"
 
 echo "Writing the metadata and title screens of all games ..."
-(cd "$work/src" && wine "$python" -m ialauncher --build-cache)
+(cd "$work/src" && wine "$python" -m ialauncher --build-cache && rm games/*/title.png)
 
 mkdir -p dist
 zip="dosbox-staging-windows-x64-v$DOSBOX_VERSION.zip"
@@ -58,7 +58,7 @@ if ! echo "$DOSBOX_SHA256  dist/$zip" | sha256sum -c --quiet --status 2>/dev/nul
     echo "$DOSBOX_SHA256  $work/$zip" | sha256sum -c --quiet
     mv "$work/$zip" "dist/$zip"
 fi
-unzip -q "dist/$zip" -d "$work/staging" -x "*/dosbox_with_debugger.exe"
+unzip -q "dist/$zip" -d "$work/staging" -x "*/dosbox_with_debugger.exe" "*/resources/docs/*"
 mv "$work/staging/dosbox-staging-v$DOSBOX_VERSION" "$work/dosbox-staging"
 
 echo "Building MSI ..."
